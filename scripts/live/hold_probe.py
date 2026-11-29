@@ -2,13 +2,13 @@
 """Measure how long Polymarket takes to answer a marketable order, without trading.
 
 Every --every seconds it sends a fill-and-kill BUY of $1 with a limit of 0.01 on the Up token of one market, rotating
-through --series. The order cannot match (it is skipped when the best ask is at or below --min-ask), so it costs
-nothing; Polymarket still holds it like any taker order before answering "no orders found to match". The round trip
+through --series. The order cannot match (it is skipped when the best ask is below --min-ask or the market ends
+within --min-left seconds), so it costs nothing; Polymarket still holds it like any taker order before answering "no orders found to match". The round trip
 of that POST, minus the plain API round trip measured just before it, is the hold. One JSON line per probe in
 /opt/polytrader/live/hold-probe/probes.jsonl:
 
   t_ms, slug, series, left_s (seconds to the market's end), best_ask, ping_ms (authenticated read just before),
-  rt_ms (the order's round trip), outcome ("no match" / "FILLED" / the error text), itode (Polymarket's taker-delay flag)
+  rt_ms (the order's round trip), first (the first probe of a token: ~75 ms of SDK lookups included), outcome ("no match" / "FILLED" / the error text), itode (Polymarket's taker-delay flag)
 
 Stops by itself after --hours. If a probe ever fills, it stops at once and says so on Telegram.
 Same environment and keys as mirror.py (it reuses its client setup); it never touches mirror.py's state.
@@ -105,31 +105,26 @@ async def main_async(a) -> int:
                 raise RuntimeError("no open market")
             slug, end = found
             rec.update(slug=slug, left_s=int(end - t))
-            if end - t < 20:
-                raise RuntimeError("market ending")
+            if end - t < a.min_left:
+                raise RuntimeError("too close to the market's end")
             if slug not in cache:
                 ids = await market_ids(client, slug)
                 ids["itode"] = await itode(ids["condition_id"])
-                # the SDK reads a token's settings before its first order: do that now, outside the measurement
-                try:
-                    await client.place_market_order(asset_id=ids["up"], side="BUY", amount="1.00", max_price="0.01",
-                                                    order_type="FAK")
-                    raise SystemExit("a warm-up probe FILLED")
-                except SystemExit:
-                    raise
-                except Exception:  # noqa: BLE001 - "no orders found to match" is the expected answer
-                    pass
+                ids["first"] = True  # the SDK reads a token's settings before its first order: ~75 ms extra
                 cache[slug] = ids
                 for old in [s for s in cache if s != slug and s.split("-updown-")[0] == slug.split("-updown-")[0]][:-2]:
                     cache.pop(old, None)
-                await asyncio.sleep(1)
             ids = cache[slug]
             rec["itode"] = ids["itode"]
+            if ids.pop("first", False):
+                rec["first"] = True
             book = await client.get_order_book(asset_id=ids["up"])
             asks = sorted(float(x.price) for x in (book.asks or []))
             rec["best_ask"] = asks[0] if asks else None
-            if asks and asks[0] <= a.min_ask:
-                raise RuntimeError("ask too low to probe safely")
+            # No order of any kind before this check. (A warm-up order placed ahead of it bought 100 shares at 0.01
+            # on 2026-11-29: $1 lost.)
+            if not asks or asks[0] < a.min_ask:
+                raise RuntimeError("no ask, or ask too low to probe safely")
             t0 = time.perf_counter()
             await client.get_balance_allowance(asset_type="COLLATERAL")
             rec["ping_ms"] = int((time.perf_counter() - t0) * 1000)
@@ -162,7 +157,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--every", type=float, default=15)
     ap.add_argument("--hours", type=float, default=24)
-    ap.add_argument("--min-ask", type=float, default=0.05, help="skip a probe when the best ask is at or below this")
+    ap.add_argument("--min-ask", type=float, default=0.10, help="skip a probe when the best ask is below this (or absent)")
+    ap.add_argument("--min-left", type=float, default=60, help="skip a probe this close (s) to the market's end")
     ap.add_argument("--series", nargs="+", default=["btc-5m", "eth-5m", "sol-5m", "btc-15m", "eth-15m", "btc-1h", "btc-4h"])
     return asyncio.run(main_async(ap.parse_args()))
 
