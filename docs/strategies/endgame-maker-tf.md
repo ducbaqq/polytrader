@@ -90,6 +90,10 @@ Caveats: V2's CI is degenerate (19 of 19 fills won, so every resample is positiv
 not evidence. Most markets of the longer timeframes are voided (the simulator's data-gap rule voids 42% of the 1h and 81% of the 4h markets on 11-24), which
 is why V3 and V4 see only 3 to 8 fills.
 
+**Validation day 2026-11-26** (run 2026-11-29, `configs/validation/endgame-maker-15m.yaml` unchanged, one look):
+`data/runs/endgame/endgame-maker/2026-11-29T1153-1c17e0`: +$37.53/day at 200 ms (146 fills, block t 1.09), +$12.16 at
+100 ms, -$2.52 at 400 ms; 112/768 markets voided. FAIL (provisional): positive again, not significant, gone at 400 ms.
+
 ## Verdict
 - **15m (last 300 s): the same sign and size as 5m, not better established.** +7.1c on the train day, +5.2c [-3.0, +12.1]
   held out (51 markets, 428 shares): positive on both days, CI spans 0 on both, and the latency sweep is unstable
