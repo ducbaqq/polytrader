@@ -254,6 +254,13 @@ def register(sub) -> None:
     rp.add_argument("--keep-parquet", action="store_true", help="keep session/parquet (default: removed after)")
     rp.set_defaults(fn=cmd_replay)
 
+    rc = ps.add_parser("recover", help="rebuild the outputs of a run that died after its session was closed "
+                                       "(manifest.json present, no results.json) by replaying the session")
+    rc.add_argument("run_dir")
+    rc.add_argument("--config", metavar="FILE", help="the run's config, when the run folder has no config.yaml")
+    rc.add_argument("--keep-parquet", action="store_true", help="keep session/parquet after the replay")
+    rc.set_defaults(fn=cmd_recover)
+
 
 def cmd_replay(a) -> None:
     ensure_hashseed(sys.argv[1:])
@@ -264,6 +271,13 @@ def cmd_replay(a) -> None:
         sys.exit(2)  # another host: not a pass, not a failure (tolerance counts in parity.json)
     if not res["passed"]:
         sys.exit(1)
+
+
+def cmd_recover(a) -> None:
+    ensure_hashseed(sys.argv[1:])
+    from polydata.paper.recover import recover
+
+    recover(Path(a.run_dir), Path(a.config) if a.config else None, keep_parquet=a.keep_parquet)
 
 
 if __name__ == "__main__":
