@@ -40,6 +40,10 @@ A run that died after its session was closed (`session/manifest.json` exists, no
 | `polytrader-paper-archive.timer/.service` | hourly `paper-archive.sh`: uploads finished runs (`parity.json` present, or older than 1 day) to `spaces:$SPACES_BUCKET/paper/<stem>/<day>/`, verifies with `rclone check`, deletes local `session/` of runs older than `PAPER_KEEP_DAYS` (2). Results, parity and markets files stay. Under `flock` |
 | `polytrader-paper-watchdog.timer/.service` | every 5 min: `paper-watchdog.py` alerts only for a run that is not running when it should (00:05 to 23:55 UTC, not sealed), a run folder left without `results.json` (the run died, e.g. oom-kill; one alert with the `paper recover` command), a log with no line for 10 min, processing lag p99 above 2 s for 10 min, disk above 85%, a finished run with parity not passed / `clean_stop` false / no parity after 3 h. Repeats hourly ("STILL FAILING"), then "RECOVERED" |
 
+A config whose header has a line `# allow-sealed: <purpose>` also runs on sealed days (`paper-daily.sh` passes
+`--allow-sealed --purpose`, which records a look). `paper: publish_orders: true` in a config makes the run append its order
+events and fills to `<run>/live_orders.jsonl` as they happen (read by `scripts/live/mirror.py`).
+
 ## Outputs
 
 - `/opt/polytrader/paper/runs/<stem>/<YYYY-MM-DD>/`: the run folder (a restart the same day adds `<day>-<HHMMSS>`).

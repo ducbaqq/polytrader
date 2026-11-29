@@ -1,0 +1,59 @@
+# Live mirror: real small orders that copy a paper run
+
+`mirror.py` follows a paper run and sends a real order for each simulated one, so real fills can be compared with the
+simulator's. It decides nothing itself. Real money: read the stops below before changing anything.
+
+```
+paper run (configs/paper/btc-shock-live.yaml, publish_orders: true)
+   -> <run>/live_orders.jsonl          every simulated order and fill, as it happens
+mirror.py --stem btc-shock-live
+   -> real fill-and-kill BUY, 5 shares, same limit price     /opt/polytrader/live/<stem>/orders.jsonl
+   -> every minute: redeem resolved markets, check the stops  /opt/polytrader/live/<stem>/sweep.jsonl, state.json
+```
+
+- **The paper runner never places real orders.** The mirror is a separate program with its own Python environment
+  (`/opt/polytrader/ordertest/.venv`, the `polymarket-client` SDK). Keys are only in `/opt/polytrader/.env`.
+- **Timing.** The paper run's strategy clock is 500 ms behind wall time (`hold_back_ms: 400`, `skew_ms: 100`), so a real
+  order leaves about 0.5 s after the data that triggered it, plus Binance's ~120 ms to Amsterdam. The backtest at
+  600 ms order latency is the comparison (train day 2026-11-27: +$234/day at 10 shares, against +$304 at 200 ms).
+- **Redeeming is not automatic.** The sweep calls the SDK's `redeem_positions(condition_id=...)` (gasless, relayer key)
+  for each market we hold shares in, from 60 s after its end. Polymarket refuses until it has closed the market, about
+  5 minutes after the end; the sweep just tries again each minute. A market leaves the list only when both token
+  balances are zero.
+
+## Stops
+
+| Stop | Default | What happens |
+|---|---|---|
+| Loss: start cash − (cash + cost of unredeemed positions) | $20 (`--max-loss`) | halt + Telegram |
+| Order errors in a row (not "no match") | 5 (`--max-errors`) | halt + Telegram |
+| A market's redeem failed 10 times | | halt + Telegram |
+| `touch /opt/polytrader/live/<stem>/HALT` | | halt + Telegram |
+| Unredeemed cost would pass | $30 (`--max-tied`) | that order is skipped |
+| Simulated order older than | 1.5 s (`--max-age-ms`) | skipped |
+| Orders per UTC day | 600 (`--max-orders`) | skipped |
+
+A halt stops new orders only; the sweep keeps redeeming. The start cash and the halt survive restarts (`state.json`).
+After fixing the cause: `mirror.py --stem <stem> --reset-halt`, remove the `HALT` file, restart the service.
+
+## Operate (as root on the paper droplet)
+
+```
+cp /opt/polytrader/app/scripts/live/systemd/* /etc/systemd/system/ && systemctl daemon-reload
+install -d -o polytrader -g polytrader /opt/polytrader/live
+systemctl enable --now polytrader-paper@btc-shock-live.timer && systemctl start polytrader-paper@btc-shock-live
+systemctl enable --now polytrader-live-mirror@btc-shock-live
+journalctl -u polytrader-live-mirror@btc-shock-live -n 20        # one status line per minute
+systemctl stop polytrader-live-mirror@btc-shock-live             # stop sending orders (positions stay redeemable)
+```
+
+`configs/paper/btc-shock-live.yaml` has a header line `# allow-sealed: <purpose>`, so `paper-daily.sh` also runs it on
+sealed days (each is recorded as a look). The rule is frozen while the test runs; if it is ever changed, the sealed
+days it traded live count as used for this strategy.
+
+## Reading the result
+
+Each line of `orders.jsonl` has the simulated order (`paper`), `age_ms` (wall time between the paper run emitting it
+and the mirror seeing it), `send_ms` / `resp_ms`, and the real outcome (`got_shares`, `fill_px`, or `unfilled` /
+`skipped` / `error`). The simulated fill of the same order is the `fill` line with the same `order_id` and `budget` in
+the paper run's `live_orders.jsonl` (and `fills.parquet` after the run).
