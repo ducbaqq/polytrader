@@ -112,7 +112,7 @@ async def main_async(a) -> int:
                 ids["itode"] = await itode(ids["condition_id"])
                 ids["first"] = True  # the SDK reads a token's settings before its first order: ~75 ms extra
                 cache[slug] = ids
-                for old in [s for s in cache if s != slug and s.split("-updown-")[0] == slug.split("-updown-")[0]][:-2]:
+                for old in [s for s in cache if s != slug and s.rsplit("-", 1)[0] == slug.rsplit("-", 1)[0]][:-2]:  # same series
                     cache.pop(old, None)
             ids = cache[slug]
             rec["itode"] = ids["itode"]
