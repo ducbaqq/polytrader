@@ -139,7 +139,7 @@ fee rate 0.05):
 | Run | Config | $/day at 100 / 200 / 400 ms | Fills (200 ms) | c/sh | block t | Verdict |
 |---|---|---|---|---|---|---|
 | `data/runs/latency-arb/btc-shock-alts/2026-11-29T1118-ffccab` | BTC's own books | +214.52 / +220.66 / +206.02 | 314 | +8.4 | 2.47 | FAIL (provisional): only `t > 3` missed; CI lower bound +$40, drawdown 1.5%, 5/384 markets voided |
-| `data/runs/latency-arb/btc-shock-alts/2026-11-29T1132-cd07f2` | alts | +86.43 / +70.34 / -21.13 | 469 | see run | 0.66 | FAIL (provisional): t, CI and 400 ms; 235/3072 markets voided |
+| `data/runs/latency-arb/btc-shock-alts/2026-11-29T1132-cd07f2` | alts | +86.43 / +70.34 / -21.13 | 469 | +1.9 | 0.66 | FAIL (provisional): t, CI and 400 ms; 235/3072 markets voided |
 
 The BTC rule repeats on a third day at the same size as the two train days and at every latency; one day of 96
 blocks cannot reach t > 3. The alt rule is positive at 200 ms but not at 400 ms and not significant.
