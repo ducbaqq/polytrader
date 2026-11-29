@@ -149,6 +149,15 @@ books, train day): `data/runs/latency-arb/btc-shock-alts/2026-11-29T1255-4eb0ae`
 100 / 200 / 400 ms, 385 fills at 200 ms, 4/382 markets voided. The first 11.8 h (the earlier run) made +$211.61 of it,
 the second half +$92.86. (`2026-11-29T1251-00eea7` is an empty run: the validation config skips train days.)
 
+### Paper run 2026-11-27 (Amsterdam droplet, BTC + ETH, 13:32-24:00 UTC, train day; recovered)
+`configs/paper/btc-shock-btc-eth.yaml`. The process was OOM-killed in the end-of-run build, so the outputs come from
+`polydata paper recover` (a replay of the closed session; no parity check is possible). 382 orders, 337 fill rows
+(295 orders filled), 332 markets, 7 voided: **+$145.44** (BTC +$77.00, ETH +$68.44; +$163.85 before voids); Polymarket's
+outcomes agree on every market. **Open question:** the live status line ended at 382 orders, 259 fills, $119.28: the
+order count matches the replay, the fill count does not (the gap is there from the first hour). The same comparison
+for endgame-maker-v2 (maker fills) matches to the fill, so the difference is specific to taker fills in the live
+runner. Until a finished run's own parity check explains it, read the paper P&L as $119 to $164.
+
 ## Lessons
 - Alt books are not stale relative to their own coin: they follow alt Binance within ~150-300 ms, and alt Binance
   itself lags BTC (half of its move by 150 ms). The extra information in BTC's move (the `beta` step) adds little

@@ -87,6 +87,13 @@ Settlement P&L per share (settle value minus fill price) is the total, +2.0 and 
 By coin (V2, whole day): BTC +3.2c (68 mkts), ETH +5.2c (55), SOL +2.4c (23), DOGE +16.5c (2), XRP -11.8c (10, wins are
 rare and losses are 85c). Only BTC, ETH, SOL, XRP, DOGE ever passed the 2c-spread filter; BNB/HYPE/ZEC never quoted.
 
+**Paper run 2026-11-27** (Amsterdam droplet, all 8 coins 5m, 13:31-24:00 UTC, train day; OOM-killed in the end-of-run build,
+outputs from `polydata paper recover`): 12,515 orders, 237 fills (the live status line ended at 234), 1,432 markets.
++$13.94 before voids (live tally $12.14); -$28.62 after voids, but 855 markets (60%) are voided for Binance gaps over
+1 s, a feed this strategy never reads (Binance is ~116 ms and gappy from Amsterdam): the unvoided figure is the one
+to read until the void rule is limited to strategies that use Binance. 3 near-tie outcome mismatches (Chainlink
+reconstruction vs Polymarket).
+
 ## Verdict
 Not promising by the pre-registered rule: H2 is positive (+4.27c) but the CI [-3.0, +10.4] spans 0; H1 is also
 positive with a CI spanning 0, and the 400 ms run stays positive (+2.3c in H2). Positive in both halves and robust to
