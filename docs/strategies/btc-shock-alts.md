@@ -144,6 +144,11 @@ fee rate 0.05):
 The BTC rule repeats on a third day at the same size as the two train days and at every latency; one day of 96
 blocks cannot reach t > 3. The alt rule is positive at 200 ms but not at 400 ms and not significant.
 
+**Full day 2026-11-27** (run 2026-11-29 once the whole day was synced; `configs/research/btc-shock-alts-btc.yaml`, BTC's own
+books, train day): `data/runs/latency-arb/btc-shock-alts/2026-11-29T1255-4eb0ae`: +$358.16 / +$304.47 / +$258.58 at
+100 / 200 / 400 ms, 385 fills at 200 ms, 4/382 markets voided. The first 11.8 h (the earlier run) made +$211.61 of it,
+the second half +$92.86. (`2026-11-29T1251-00eea7` is an empty run: the validation config skips train days.)
+
 ## Lessons
 - Alt books are not stale relative to their own coin: they follow alt Binance within ~150-300 ms, and alt Binance
   itself lags BTC (half of its move by 150 ms). The extra information in BTC's move (the `beta` step) adds little
