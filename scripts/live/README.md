@@ -13,8 +13,9 @@ mirror.py --stem btc-shock-live
 
 - **The paper runner never places real orders.** The mirror is a separate program with its own Python environment
   (`/opt/polytrader/ordertest/.venv`, the `polymarket-client` SDK). Keys are only in `/opt/polytrader/.env`.
-- **Timing.** The paper run's strategy clock is 500 ms behind wall time (`hold_back_ms: 400`, `skew_ms: 100`), so a real
-  order leaves about 0.5 s after the data that triggered it, plus Binance's ~120 ms to Amsterdam. The backtest at
+- **Timing.** The paper run's strategy clock is 150 ms behind wall time (`hold_back_ms: 100`, `skew_ms: 50`; it was 500 ms
+  until 2026-11-29 15:50 UTC), so a real order leaves about 0.15 s after the data that triggered it, plus Binance's
+  ~116 ms to Amsterdam (the runner connects to Binance directly; its matching engine is in Tokyo). The backtest at
   600 ms order latency is the comparison (train day 2026-11-27: +$234/day at 10 shares, against +$304 at 200 ms).
 - **Redeeming is not automatic.** The sweep calls the SDK's `redeem_positions(condition_id=...)` (gasless, relayer key)
   for each market we hold shares in, from 60 s after its end. Polymarket refuses until it has closed the market, about
@@ -24,6 +25,15 @@ mirror.py --stem btc-shock-live
 - **The connection is kept warm.** One cheap authenticated read every 2 s; without it the first order after a pause
   took 0.3-1.2 s to get an answer (measured 2026-11-29) and arrived after the quote was gone. The status line shows
   the read's round trip (`api ms`).
+
+## The taker hold (`hold_probe.py`)
+
+Polymarket holds a marketable order before matching it, and the hold is not the 250 ms the simulator assumed:
+real orders were answered after 0.2-1.3 s in a calm market and 0.7-2.9 s right after BTC shocks (2026-11-29).
+`hold_probe.py` measures it without trading: every 15 s a $1 fill-and-kill BUY with a 0.01 limit on one market
+(rotating BTC/ETH/SOL 5m, BTC/ETH 15m, BTC 1h and 4h), which cannot match; the round trip minus the plain API round
+trip is the hold. `systemctl start polytrader-hold-probe` runs it for 24 h; results in
+`/opt/polytrader/live/hold-probe/probes.jsonl`.
 
 ## Stops
 
