@@ -3,7 +3,7 @@
 
 It does not decide anything. A paper run started with `publish_orders: true` appends its simulated orders to
 `<run>/live_orders.jsonl`; this process tails that file and, for every simulated taker BUY, sends a real
-fill-and-kill BUY of `--shares` shares with the same limit price through Polymarket's SDK. Each attempt is logged
+fill-and-kill BUY of `--shares` x limit price dollars with the same limit price through Polymarket's SDK. Each attempt is logged
 next to the simulated order it copies, so real fills can be compared with the simulator's (fill or not, price,
 timing). Every minute it redeems resolved markets it holds shares in (gasless, through the relayer) and checks the
 stops.
@@ -232,8 +232,9 @@ class Mirror:
             self.orders_log.write(json.dumps(rec) + "\n")
             return
         try:
-            r = await self.client.place_market_order(asset_id=asset, side="BUY", shares=str(shares), max_price=str(px),
-                                                     order_type="FAK")
+            # the SDK takes a BUY market order in dollars: spend shares x limit price, never above the limit
+            r = await self.client.place_market_order(asset_id=asset, side="BUY", amount=f"{shares * px:.2f}",
+                                                     max_price=str(px), order_type="FAK")
             rec["resp_ms"] = now_ms()
             rec["resp_type"] = type(r).__name__
             rec["status"] = str(getattr(r, "status", ""))

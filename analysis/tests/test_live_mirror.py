@@ -32,8 +32,9 @@ class FakeClient:
             return SimpleNamespace(balance=str(self.cash))
         return SimpleNamespace(balance=str(int(self.tokens.get(asset_id, 0) * 1e6)))
 
-    async def place_market_order(self, *, asset_id, side, shares, max_price, order_type):
-        self.orders.append((asset_id, side, float(shares), float(max_price), order_type))
+    async def place_market_order(self, *, asset_id, side, amount, max_price, order_type):
+        shares = float(amount) / float(max_price)  # BUY market orders are sized in dollars
+        self.orders.append((asset_id, side, float(amount), float(max_price), order_type))
         if self.raise_text:
             raise RuntimeError(self.raise_text)
         if not self.fill:
@@ -94,7 +95,7 @@ def test_sends_a_small_fak_buy_and_tracks_the_position(tmp_path, monkeypatch):
     slug = slug_at(300)  # the next window: far from its end
     m.markets[slug] = {"up": "UP", "down": "DOWN", "condition_id": "0xc", "asset_type": "CONDITIONAL", "end": 0}
     asyncio.run(m.on_paper_order(order(slug)))
-    assert m.client.orders == [("UP", "BUY", 5.0, 0.6, "FAK")]
+    assert m.client.orders == [("UP", "BUY", 3.0, 0.6, "FAK")]
     rec = log(m)[0]
     assert rec["got_shares"] == 5.0 and rec["fill_px"] == pytest.approx(0.59) and rec["paper"]["size"] == 10.0
     assert rec["resp_ms"] >= rec["send_ms"] >= rec["seen_ms"]
