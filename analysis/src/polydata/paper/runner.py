@@ -25,6 +25,7 @@ Sequence (`run()`):
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import signal
 import sys
@@ -68,6 +69,9 @@ class PaperOpts:
     duration_s: int | None = None
     allow_sealed: bool = False
     purpose: str | None = None
+    # append every order event to `<run>/live_orders.jsonl` as it happens (for a reader outside this process, e.g.
+    # scripts/live/mirror.py); the paper runner itself never places a real order
+    publish_orders: bool = False
 
 
 def _utc_day(ms: int) -> date:
@@ -175,8 +179,33 @@ class PaperRun:
         self.rs: int | None = None
         self.stop_at: int | None = None
         self.stop_reason: str | None = None
+        self._pub_idx: dict[str, list[int]] = {}
+        self._pub_file = None
 
     # ------------------------------------------------------------------------------------------- helpers
+    def _publish_orders(self, wall: int) -> None:
+        """`publish_orders`: new order and fill rows of every budget's core go to `live_orders.jsonl`, one JSON
+        line each, flushed. `wall` is this tick's wall clock (the strategy acted `hold_back + skew` behind it)."""
+        if self._pub_file is None:
+            self._pub_file = open(self.out / "live_orders.jsonl", "a", buffering=1)
+        for budget, src in self.router.sources.items():
+            c = src.core
+            idx = self._pub_idx.setdefault(budget, [0, 0])
+            for row in c.order_rows[idx[0]:]:
+                ms, rep_ms, oid, slug, event, token, side, kind, post_only, px, size, reason = row[:12]
+                self._pub_file.write(json.dumps({
+                    "type": "order", "wall_ms": int(wall), "ms": int(ms), "budget": budget, "order_id": int(oid),
+                    "slug": slug, "event": event, "token": token, "side": side, "kind": kind,
+                    "post_only": post_only, "px": None if px != px else float(px),
+                    "size": None if size != size else float(size), "reason": reason}) + "\n")
+            idx[0] = len(c.order_rows)
+            for row in c.fill_rows[idx[1]:]:
+                self._pub_file.write(json.dumps({
+                    "type": "fill", "wall_ms": int(wall), "budget": budget, "slug": row[0], "order_id": int(row[2]),
+                    "ts_ms": int(row[3]), "token": row[5], "side": row[6], "px": float(row[8]),
+                    "size": float(row[9]), "fee": float(row[10])}) + "\n")
+            idx[1] = len(c.fill_rows)
+
     def say(self, line: str, status: bool = False) -> None:
         self.echo(line)
         if status:
@@ -453,6 +482,8 @@ class PaperRun:
                 self.say(f"# stopping ({self.stop_reason}): draining", status=True)
                 stop_wall = self.clock()
             router.tick(wall)
+            if opts.publish_orders:
+                self._publish_orders(wall)
             ingest.note_tick(wall)
             self._maybe_poll(wall)
             self.proc_lag.add(self.clock() - (wall if expected is None else min(wall, expected)))

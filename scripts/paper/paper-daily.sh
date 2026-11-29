@@ -37,8 +37,14 @@ status="$STATE/$stem.status"
 say() { echo "[paper-daily] $*"; }
 write_status() { echo "$(date -u +%FT%TZ) $stem $today $*" > "$status"; }
 
+# a config with a header line `# allow-sealed: <purpose>` also runs on sealed days (recorded as a look with that purpose):
+# for a frozen rule that must run every day, e.g. the paper run a live mirror follows
+sealed_purpose=$(sed -n 's/^# allow-sealed: *//p' "$CONFIG" | head -1)
+extra=()
+[ -n "$sealed_purpose" ] && extra=(--allow-sealed --purpose "$sealed_purpose")
+
 kind=$("$UV" run python -c "import sys, datetime as d; from polydata.bt.splits import day_kind; print(day_kind(d.date.fromisoformat(sys.argv[1])))" "$today")
-if [ "$kind" = "sealed" ]; then
+if [ "$kind" = "sealed" ] && [ -z "$sealed_purpose" ]; then
   say "$today is a sealed day: not running"
   write_status "skipped-sealed"
   exit 0
@@ -60,7 +66,7 @@ mkdir -p "$RUNS/$stem"
 say "run $stem -> $out for ${secs}s (day kind: $kind)"
 write_status "running $out"
 rc=0
-"$UV" run polydata paper run "$CONFIG" --duration "${secs}s" --out "$out" || rc=$?
+"$UV" run polydata paper run "$CONFIG" --duration "${secs}s" --out "$out" "${extra[@]}" || rc=$?
 if [ ! -f "$out/results.json" ]; then
   say "paper run failed (rc=$rc), no results.json"
   write_status "run-failed rc=$rc"

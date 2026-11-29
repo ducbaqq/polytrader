@@ -1,0 +1,19 @@
+[Unit]
+Description=Polytrader live mirror of paper run %i (real small orders + redeem sweep)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+# the SDK lives in its own venv, outside the repo's analysis environment
+ExecStart=/opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/mirror.py --stem %i
+Restart=on-failure
+RestartSec=30
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target

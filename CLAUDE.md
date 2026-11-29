@@ -11,6 +11,7 @@ Guidelines for AI assistants working on this codebase.
   DuckDB views. Column types live in `analysis/src/polydata/schema.py`; update it whenever the recorder
   adds a stream or column.
 - `analysis/src/polydata/paper/`: paper runner (live feeds, simulated fills; guide `docs/PAPER.md`).
+- `scripts/live/`: the real-order mirror of a paper run (runs on the paper droplet, own Python environment).
 - `scripts/recorder/`: droplet scripts (`verify.py` data checks, `archive.sh` hourly Spaces upload).
 
 ## Rules
@@ -26,6 +27,7 @@ Guidelines for AI assistants working on this codebase.
 - After changing `src/recorder/`, run `npm run build`. Deploy steps are in `docs/RECORDER.md#operations`.
 
 - **The paper runner never places real orders** (no keys, signing or order endpoints). Trust a paper result only after `polydata paper replay` parity passes.
+- **Real orders come only from `scripts/live/mirror.py`** (guide `scripts/live/README.md`): it copies a paper run's simulated orders at small size, with a loss limit and other stops. Never add order placement to the `polydata` package, never loosen a stop or raise the size without the user's explicit OK, and keep `configs/paper/btc-shock-live.yaml` frozen while the test runs.
 
 ## Backtester (`analysis/src/polydata/bt/`, `screen.py`)
 
