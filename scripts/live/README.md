@@ -21,6 +21,10 @@ mirror.py --stem btc-shock-live
   5 minutes after the end; the sweep just tries again each minute. A market leaves the list only when both token
   balances are zero.
 
+- **The connection is kept warm.** One cheap authenticated read every 2 s; without it the first order after a pause
+  took 0.3-1.2 s to get an answer (measured 2026-11-29) and arrived after the quote was gone. The status line shows
+  the read's round trip (`api ms`).
+
 ## Stops
 
 | Stop | Default | What happens |
