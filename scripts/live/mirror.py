@@ -44,6 +44,7 @@ TF_SECONDS = {"5m": 300, "15m": 900, "1h": 3600}
 SWEEP_EVERY_S = 60
 REDEEM_AFTER_S = 60  # first redeem attempt this long after a market's end (it is refused until Polymarket closes it)
 MIN_NOTIONAL = 1.0
+WARM_EVERY_S = 2  # an idle HTTPS connection to the CLOB goes cold: the first order after a pause took 0.3-1.2 s
 
 
 def now_ms() -> int:
@@ -77,6 +78,7 @@ class Mirror:
         self.markets: dict[str, dict] = {}  # slug -> {up, down, condition_id, asset_type, end}
         self.cash: float | None = None
         self.err_streak = 0
+        self.warm_ms: list[int] = []
         self.tasks: set[asyncio.Task] = set()
         self.orders_log = open(self.dir / "orders.jsonl", "a", buffering=1)
         self.sweep_log = open(self.dir / "sweep.jsonl", "a", buffering=1)
@@ -177,6 +179,18 @@ class Mirror:
             for slug in [s for s, m in self.markets.items() if m["end"] < t - 3600 and s not in self.state["positions"]]:
                 del self.markets[slug]
             await asyncio.sleep(20)
+
+    async def warm(self) -> None:
+        """Keep the connection the orders use open: one cheap authenticated read every WARM_EVERY_S. Its round trip
+        (shown in the status line) is also the best live estimate of how long an order takes to arrive."""
+        while True:
+            t0 = time.perf_counter()
+            try:
+                await self.client.get_balance_allowance(asset_type="COLLATERAL")
+                self.warm_ms.append(int((time.perf_counter() - t0) * 1000))
+            except Exception:  # noqa: BLE001 - the sweeper reports API trouble; this only keeps the socket open
+                self.warm_ms.append(-1)
+            await asyncio.sleep(WARM_EVERY_S)
 
     # ---------------------------------------------------------------- orders
     def skip_reason(self, o: dict, age: int, shares: float, px: float) -> str | None:
@@ -321,11 +335,16 @@ class Mirror:
                 self.say(f"cash {self.cash:.2f} tied {self.open_cost():.2f} pnl {-loss:+.2f} | sent {tt['sent']} "
                          f"filled {tt['filled']} unfilled {tt['unfilled']} errors {tt['errors']} skipped {tt['skipped']} "
                          f"redeemed {tt['redeemed']} open {len(self.state['positions'])}"
+                         + self.warm_summary()
                          + (" | HALTED" if self.state["halted"] else ""))
                 self.save()
             except Exception as e:  # noqa: BLE001 - the loop must survive an API blip
                 self.say(f"sweep error: {type(e).__name__}: {self.scrub(e, 200)}")
             await asyncio.sleep(SWEEP_EVERY_S)
+
+    def warm_summary(self) -> str:
+        w, self.warm_ms = sorted(x for x in self.warm_ms if x >= 0), []
+        return f" | api ms p50 {w[len(w) // 2]} max {w[-1]} (n {len(w)})" if w else " | api: no successful ping"
 
     # ---------------------------------------------------------------- tail
     def paper_file(self) -> Path | None:
@@ -377,7 +396,7 @@ class Mirror:
                  + (f" | HALTED earlier: {self.state['halted']['why']}" if self.state["halted"] else ""))
         self.telegram(f"started: cash ${self.cash:.2f}, {self.a.shares} shares per order, loss limit ${self.a.max_loss:.0f}"
                       + (" (still HALTED)" if self.state["halted"] else ""))
-        await asyncio.gather(self.prefetch(), self.sweeper(), self.tail())
+        await asyncio.gather(self.prefetch(), self.sweeper(), self.tail(), self.warm())
 
 
 def main() -> int:
