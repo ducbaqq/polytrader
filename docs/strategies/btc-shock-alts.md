@@ -1,6 +1,6 @@
 # btc-shock-alts
 
-**Family:** latency-arb | **Status:** testing (needs validation days) | **Strategy code:** `btc-shock-alts` | **sim_version:** a44b1ed9e51f
+**Family:** latency-arb | **Status:** blocked (real taker orders miss: Polymarket's hold is 0.2-3 s, not 250 ms; see the real-order test) | **Strategy code:** `btc-shock-alts` | **sim_version:** a44b1ed9e51f
 
 ## Hypothesis
 After a sharp BTC move, alt Up/Down books (ETH, SOL, XRP, DOGE, BNB, HYPE, ZEC) on Polymarket may stay stale for a
@@ -158,7 +158,35 @@ order count matches the replay, the fill count does not (the gap is there from t
 for endgame-maker-v2 (maker fills) matches to the fill, so the difference is specific to taker fills in the live
 runner. Until a finished run's own parity check explains it, read the paper P&L as $119 to $164.
 
-## Lessons
+### Real-order test 2026-11-29 (validation day; Amsterdam, the user's test account, 5 shares per order)
+`scripts/live/mirror.py` copied every simulated taker BUY of the paper run `configs/paper/btc-shock-live.yaml` (same frozen
+rule, BTC + ETH 5m/15m) as a real fill-and-kill BUY with the same limit. 14:38-17:25 UTC; the paper run acted 500 ms behind
+the feed until 15:36, 150 ms after. Guide: `scripts/live/README.md`.
+
+| | Real | Paper run (simulator, 250 ms taker hold) |
+|---|---|---|
+| Orders that reached Polymarket | 81 | the same 81 |
+| Filled | 14 (17%) | about 3 in 4 (34 of the first 38) |
+| Answer time of the order | median 1.5 s, 0.5-4.6 s on fills | 0.3 s assumed (50 ms + 250 ms hold) |
+| Result | 11 markets, $27.50 staked, $15.51 back: **-$11.99** | +$34.59 at 10 shares over 15:36-17:25 |
+
+- **Polymarket's hold of a marketable order is not 250 ms.** A probe of unmatchable $1 orders (`scripts/live/hold_probe.py`,
+  161 probes, round trip minus the plain API round trip): BTC 5m median 588 ms (p90 2.0 s), ETH 5m 201 ms (p90 0.6 s),
+  SOL 5m 180 ms, BTC/ETH 15m 200-250 ms (p99 1.4 s), BTC 1h 190 ms (p99 2.1 s), **BTC 4h 25 ms (no hold)**. Right after
+  shocks the real orders waited 0.7-2.9 s; two sent in the same millisecond both took 2.69 s (server side).
+- **The price is gone by then.** Example: limit 0.39, the ask was 0.30 when the simulator filled (T + 0.3 s), 0.33 when the
+  real order left (T + 0.6 s), 0.42 at T + 1.1 s; Polymarket answered "no orders found to match" at T + 1.7 s.
+- **The fills that do happen are adversely selected**: 1 of the first 8 resolved markets won; a slow order tends to fill
+  only when the price has stopped moving away.
+- Cutting our own delay from 500 to 150 ms did not change the answer time or the fill rate.
+- Mechanics verified with real money: $1 market orders are accepted (BUY market orders are sized in dollars), the redeem
+  sweep works (11 markets redeemed, none stuck; closed markets were redeemable 1.5-6.5 min after their end), the
+  connection must be kept warm (a cold one added 0.3-1 s).
+
+**Verdict: the simulated edge of this rule is not reachable as a taker.** Every taker result in this repo (btc-shock,
+fv-taker, the latency trade) used a 250 ms hold and is too optimistic until the simulator draws the hold from the
+measured distribution. Status: testing -> blocked on the taker-hold model; do not run `--final` on it as it stands.
+
 - Alt books are not stale relative to their own coin: they follow alt Binance within ~150-300 ms, and alt Binance
   itself lags BTC (half of its move by 150 ms). The extra information in BTC's move (the `beta` step) adds little
   over the alt's own feed; the edge comes from the size of the shock, not from cross-coin staleness.
