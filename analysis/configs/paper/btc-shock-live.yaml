@@ -1,6 +1,7 @@
 # allow-sealed: live mirror of the frozen btc-shock rule (real 5-share orders copy this run; the rule is not tuned on what it shows)
 # The paper run that scripts/live/mirror.py follows: the frozen btc-shock rule (k=4, margin 3c, beta signal) on BTC and
-# ETH 5m/15m, with the strategy clock only 500 ms behind wall time (the default 11 s is useless for a real order) and
+# ETH 5m/15m, with the strategy clock only 150 ms behind wall time (the default 11 s is useless for a real order; 500 ms until
+# 2026-11-29 15:50 UTC) and
 # its orders published to live_orders.jsonl. A short hold-back means more late Polymarket rows, so more voided markets
 # in THIS run's own accounting; its job is to decide and to give the simulated fill for each real order.
 # Do not edit the params while the live test runs. docs/strategies/btc-shock-alts.md, scripts/live/README.md
@@ -17,6 +18,6 @@ timeframes: [5m, 15m]
 capital_mode: global
 order_latency_ms: 50    # measured from Amsterdam: place 50-60 ms warm
 paper:
-  hold_back_ms: 400
-  skew_ms: 100
+  hold_back_ms: 100   # Polymarket's feed reaches Amsterdam in 12 ms (p99 57 ms): rows later than this are dropped
+  skew_ms: 50
   publish_orders: true

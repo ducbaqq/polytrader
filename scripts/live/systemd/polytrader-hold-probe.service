@@ -1,0 +1,12 @@
+[Unit]
+Description=Polytrader hold probe (times unmatchable taker orders; no trading; stops by itself)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+ExecStart=/opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/hold_probe.py --every 15 --hours 24
+Restart=no
+MemoryMax=400M
