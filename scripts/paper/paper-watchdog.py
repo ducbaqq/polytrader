@@ -41,6 +41,7 @@ LAG_MIN = 10
 DISK_PCT = 85
 REMIND_MIN = 60
 PARITY_WAIT_S = 3 * 3600
+DEAD_MIN = 15  # a run folder with no results.json and no log line for this long, and no live run in it, is dead
 LAG_RE = re.compile(r"lag p99 (\d+(?:\.\d+)?) ms")
 DRY = "--dry-run" in sys.argv
 
@@ -157,6 +158,42 @@ def check_finished(state: dict) -> dict[str, str]:
     return out
 
 
+def check_dead(state: dict) -> dict[str, str]:
+    """Run folders without results.json whose run is gone (killed for memory, crashed, host reboot): reported once.
+
+    `check_running` cannot see these: the service restarts, and on a sealed day (or after a good restart) the status
+    file no longer says the earlier run failed. A folder counts as dead when it is not the folder a live service is
+    writing (status file `running <dir>` with the unit active) and its log.txt has been silent for DEAD_MIN."""
+    out: dict[str, str] = {}
+    seen = state.setdefault("reported_runs", {})
+    live = set()
+    for stem in stems():
+        try:
+            m = re.search(r"\brunning (\S+)", (STATE_DIR / f"{stem}.status").read_text())
+        except OSError:
+            m = None
+        active = "ActiveState=active" in sh("systemctl", "show", f"polytrader-paper@{stem}.service", "-p", "ActiveState")
+        if m and active:
+            live.add(Path(m.group(1)))
+    for run in RUNS.glob("*/*"):
+        rel = f"{run.parent.name}/{run.name}"
+        log = run / "log.txt"
+        if not run.is_dir() or rel in seen or run in live or (run / "results.json").exists() or not log.exists():
+            continue
+        age = time.time() - log.stat().st_mtime
+        if age < DEAD_MIN * 60 or age > 7 * 86400:
+            continue
+        seen[rel] = time.time()
+        if (run / "session" / "manifest.json").exists():
+            fix = (f"its session is complete: cd /opt/polytrader/app/analysis && uv run polydata paper recover {run} "
+                   f"--config <the run's config> (needs about 4 GB free memory)")
+        else:
+            fix = "its session was never closed, so the results cannot be rebuilt"
+        out[f"run:{rel}"] = (f"Paper run {rel} died without results (journalctl -u polytrader-paper@{run.parent.name} "
+                             f"shows why, e.g. oom-kill); {fix}")
+    return out
+
+
 def main() -> int:
     now = datetime.now(timezone.utc)
     try:
@@ -168,6 +205,7 @@ def main() -> int:
         active.update(check_running(stem, now))
     active.update(check_disk())
     active.update(check_finished(state))
+    active.update(check_dead(state))
 
     sent = state.setdefault("sent", {})
     t = time.time()

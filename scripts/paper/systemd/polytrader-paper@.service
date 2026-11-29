@@ -14,8 +14,10 @@ Group=polytrader
 ExecStart=/bin/bash /opt/polytrader/app/scripts/paper/paper-daily.sh %i
 Restart=on-failure
 RestartSec=60
+# RAM is capped per run; swap is not the limit that matters (the host needs 8 GB+ of swap: two runs of ~1.8 GB plus
+# one ~3 GB end-of-run build do not fit in 4 GB, and on 2026-11-27 the host OOM killer took both runs at midnight)
 MemoryMax=4G
-MemorySwapMax=1G
+MemorySwapMax=6G
 Nice=0
 # `systemctl stop` sends SIGINT = a clean stop (drain, session build, results); allow time for it
 KillSignal=SIGINT

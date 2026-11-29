@@ -11,6 +11,7 @@ implementation"). Engine and strategy interface: [BACKTESTER.md](BACKTESTER.md).
 cd analysis
 caffeinate -i uv run polydata paper run path/to/config.yaml --duration 6h      # Ctrl-C stops cleanly
 uv run polydata paper replay data/runs/<family>/<strategy>/<run>               # parity check
+uv run polydata paper recover RUN_DIR --config FILE                            # rebuild a run that died without results.json
 ```
 
 `paper run CONFIG.yaml` flags (see `--help`):
@@ -54,6 +55,14 @@ systemd units, daily script, Spaces archive and Telegram watchdog: [scripts/pape
 | `parity/`, `parity.json` | written by `paper replay` |
 
 Sessions run to about 130 to 230 MB/hour, so `bt push` skips `session/` unless `--with-sessions`.
+
+## A run that died: `paper recover`
+
+A run killed after its session was closed (`session/manifest.json` exists) but before the outputs were written has
+only `log.txt` and `session/`. `paper recover RUN_DIR [--config FILE]` replays the session (the same replay as the
+parity check) and writes the usual outputs from it, with `recovered: true` and `parity: null` in `results.json`.
+The live decisions were lost with the process, so a recovered run cannot be parity-checked: compare its order and
+fill counts with the last status line in `log.txt` instead. The strategy's own log lines go to `log.recovered.txt`.
 
 ## Parity and `paper replay`
 
