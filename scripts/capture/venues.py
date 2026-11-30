@@ -90,6 +90,7 @@ async def ws_loop(out: Out, stream: str, url: str, subs: list, ping: str | None,
 
 async def kalshi(out: Out, poll: float) -> None:
     tickers: list[str] = []
+    ref: dict[str, float] = {}  # "BTC" / "ETH" -> a recent spot (the current 15-minute market's strike)
     listed = 0.0
     while True:
         try:
@@ -99,25 +100,18 @@ async def kalshi(out: Out, poll: float) -> None:
                     d = await aget(f"{KALSHI}/markets?series_ticker={s}&status=open&limit=200")
                     ms = d.get("markets", [])
                     out.write("kalshi_markets", {"series": s, "markets": ms})
-                    if s in KALSHI_LADDERS and ms:  # the next two expiries, the 12 strikes around the money
-                        closes = sorted({m["close_time"] for m in ms})[:2]
-                        for c in closes:
-                            grp = [m for m in ms if m["close_time"] == c]
-                            def px(m):
-                                for k in ("yes_ask_dollars", "last_price_dollars", "yes_bid_dollars"):
-                                    try:
-                                        if m.get(k) not in (None, ""):
-                                            return float(m[k])
-                                    except (TypeError, ValueError):
-                                        pass
-                                for k in ("yes_ask", "last_price", "yes_bid"):
-                                    if m.get(k):
-                                        return float(m[k]) / 100
-                                return 0.0
-                            grp.sort(key=lambda m: abs(px(m) - 0.5))
+                    if s in KALSHI_LADDERS and ms:  # the next two expiries, the 12 strikes nearest the spot
+                        spot = ref.get(s[2:5])
+                        for c in sorted({m["close_time"] for m in ms})[:2]:
+                            grp = [m for m in ms if m["close_time"] == c and m.get("floor_strike") is not None]
+                            if spot is None and grp:
+                                spot = sorted(float(m["floor_strike"]) for m in grp)[len(grp) // 2]
+                            grp.sort(key=lambda m: abs(float(m["floor_strike"]) - spot))
                             new += [m["ticker"] for m in grp[:12]]
                     else:
                         new += [m["ticker"] for m in ms[:2]]
+                        if ms and ms[0].get("floor_strike") is not None:
+                            ref[s[2:5]] = float(ms[0]["floor_strike"])  # the 15-minute market's strike ~ spot
                     await asyncio.sleep(0.15)
                 tickers, listed = new, time.time()
             t0 = time.time()
