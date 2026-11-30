@@ -1,0 +1,16 @@
+[Unit]
+Description=Polytrader venues capture (Coinbase/OKX/Bybit tops, Kalshi, Polymarket ladders, Deribit options; read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+ExecStart=/opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/capture/venues.py
+Restart=always
+RestartSec=5
+MemoryMax=500M
+
+[Install]
+WantedBy=multi-user.target
