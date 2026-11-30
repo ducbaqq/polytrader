@@ -34,8 +34,8 @@ reported on the second half unchanged. No validation day yet (first: 2026-11-26)
 | [martingale-streak-reversal](martingale-streak-reversal.md) | martingale | screen | abandoned | outcomes are close to independent; escalation only reshapes losses |
 | [sharp-wallet copy (study)](../research/wallets.md) | copy-trading | study | abandoned | wallets chosen on H1 at the 49th pct of random sets on H2; copy +0.3–0.5¢/sh, CIs span 0 |
 | [adverse-flow (study)](../research/adverse-flow.md) | market-making | study | done | 26 pre-fill features, none stable H1→H2; ~2/3 of adverse is inside the 200 ms cancel latency |
-| [btc-shock-alts](btc-shock-alts.md) | latency-arb | sim + real orders | blocked (taker hold) | sim: +$124-304/day on BTC's own books on 3 days (validation 11-26: +$221, t 2.47). **Real 5-share orders 2026-11-29: 14 of 81 filled (17%), -$12**: Polymarket holds taker orders 0.2-3 s (not the simulated 250 ms), the quote is gone, and the fills that happen are the wrong ones |
-| [mm-location (study)](mm-location.md) | market-making | study | done | London timing halves mm-binance-pull's markout loss (−1.6 → −0.8¢/sh at 50 ms; −0.2¢ at 20 ms, CI spans 0); still not positive |
+| [btc-shock-alts](btc-shock-alts.md) | latency-arb | sim + real orders | abandoned | sim +$220/day on BTC assumed a 250 ms taker hold; real orders wait 0.5-2.3 s after a shock. **Real orders 2026-11-29: 38 of 132 filled, -$24.** Rerun at the real hold: BTC about -$13 over 3 days; ETH 5m +$107-136 but 0 on the validation day and -$2 real; BTC 4h/1d no edge |
+| [mm-location (study)](mm-location.md) | market-making | study | done | Amsterdam at measured 40-60 ms: break-even (BTC-only +1.05¢/sh on 11-27 did not repeat on 11-29: −0.14¢); London timing halves mm-binance-pull's markout loss (−1.6 → −0.8¢/sh at 50 ms; −0.2¢ at 20 ms, CI spans 0); still not positive |
 
 ## Validation queue
 

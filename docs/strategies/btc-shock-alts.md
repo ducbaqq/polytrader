@@ -1,6 +1,6 @@
 # btc-shock-alts
 
-**Family:** latency-arb | **Status:** blocked (real taker orders miss: Polymarket's hold is 0.2-3 s, not 250 ms; see the real-order test) | **Strategy code:** `btc-shock-alts` | **sim_version:** a44b1ed9e51f
+**Family:** latency-arb | **Status:** abandoned (2026-11-30: at the real taker hold the edge is gone; see "Hold sensitivity") | **Strategy code:** `btc-shock-alts` | **sim_version:** a44b1ed9e51f
 
 ## Hypothesis
 After a sharp BTC move, alt Up/Down books (ETH, SOL, XRP, DOGE, BNB, HYPE, ZEC) on Polymarket may stay stale for a
@@ -201,6 +201,48 @@ measured distribution. Status: testing -> blocked on the taker-hold model; do no
   are untested. Timing is Singapore-recv for both feeds; Binance (Tokyo) reaches Singapore sooner than Polymarket
   (London), which may flatter a Binance-led signal in recorded data.
 - Variant count is 6 (4 event-study, 2 sim). The BTC control was pre-registered as a control, not chosen on.
+
+### Hold sensitivity, 2026-11-29 (after the real-order test)
+The real orders waited far longer than the simulated 250 ms after a shock (order round trip, median / p75:
+BTC 5m 2.3 / 2.9 s, BTC 15m 1.0 / 1.7 s, ETH 5m 1.0 / 2.5 s, ETH 15m 0.5 / 1.0 s; 132 orders). Of 117 real orders the
+paper run (250 ms hold) filled 92, Polymarket filled 36; on BTC 5m 32 of 32 against 1. Calm-market probes
+(`hold_probe.py`, 1,226 probes) are shorter (BTC 5m median 0.73 s, others 0.19-0.25 s, BTC 4h 0.03 s): the hold
+grows when everyone is sending orders, which is exactly when this rule trades.
+
+Frozen rule rerun with `taker_delay_ms` at the measured values, days 11-24 (train), 11-26 (validation), 11-27
+(train), 10 shares, 200 ms order latency. P&L in $ over the three days:
+
+| Hold | BTC 5m | BTC 15m | BTC fills | ETH 5m | ETH 15m | ETH fills |
+|---|---|---|---|---|---|---|
+| 250 ms | +591.7 | +66.9 | 840 | +221.4 | +62.7 | 431 |
+| 500 ms | | | | +168.7 | -19.1 | 355 |
+| 1 s | +254.0 | +2.9 | 419 | +136.3 | -33.7 | 302 |
+| 2 s | -15.5 | +12.3 | 257 | +106.8 | -12.2 | 307 |
+| 3 s | -43.7 | +22.3 | 225 | | | |
+
+Runs (BTC): `2026-11-29T2238-c6c53c`, `T2304-d34acf`, `T2324-935ada`, `T2339-1f0e88`; ETH (global mode, BTC feed
+for the signal): the four `2026-11-29T23xx`/`2026-11-30` runs tagged `hold-study`.
+- **BTC is dead as a taker trade.** At the hold its markets really have (5m about 2 s, 15m about 1 s) the three-day
+  P&L is about -$13: the +$220/day was the 250 ms assumption.
+- **ETH 5m keeps +$107-136 over three days at 1-2 s**, but the validation day (11-26) is about 0 for ETH at every
+  hold >= 500 ms (-8.6 / +2.6 / -17.8), and the real ETH 5m orders made -$2.15 on 12 fills (ETH 15m -$21.97 on 19).
+  Not evidence of an edge; watchlist only.
+- Real-order test, final: 132 orders, 38 filled, 23 markets (8 won), staked $86.65, paid $62.61, **-$24.04**; the
+  mirror stopped itself at its $20 loss limit (18:46 UTC). The paper run of the same session shows +$106.
+- The simulator at a 2-3 s hold still fills ~19% of BTC 5m orders against 1 of 32 real: other takers released from
+  the same hold are not modelled, so even these numbers are optimistic.
+
+### BTC 4h and daily (no hold), 2026-11-29
+Same rule on BTC 4h + 1d (`max_gap_ms_pm=120000`, `max_gap_ms_bn=3000`: the default gap rule voids every 4h market
+because a quiet book looks like a feed gap). Run `2026-11-29T2340-3156ee`, three days, 14 markets.
+- 4h: 167 fills in 13 markets, +$53 at settlement (13 outcomes: noise). Per share the mid 10 s after the fill is
+  0.36c *below* the price paid, plus 0.17c fee: the 4h book does not lag a shock, there is nothing to take.
+- 1d: the rule bought Up 212 times in one market that settled Down (-$1,434). It has no position cap, which only
+  matters on long markets. No edge and not a usable rule there.
+- Latency 100 / 400 ms change nothing (-$1,387 / -$1,363 total).
+
+**Status: abandoned** (2026-11-30) as a taker strategy on 5m/15m and on 4h/1d. Variant count is now 15 (9 hold and
+timeframe reruns of the frozen rule, none tuned).
 
 ## Next
 - Queue both configs unchanged for the next validation day (with `--latency-sweep`); BTC control first.
