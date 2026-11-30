@@ -1,0 +1,16 @@
+# shock-maker (docs/strategies/shock-maker.md): btc-shock's trigger, entered with a post-only bid.
+#   cd analysis && uv run polydata bt run configs/research/shock-maker.yaml --days 2026-11-24 2026-11-27
+strategy: shock-maker
+params:
+  k: 4.0
+  margin: 0.03
+  signal: beta
+  trade_coins: [btc, eth]
+  timeframes: [5m, 15m]
+  size: 10
+  ttl_ms: 2000
+coins: [btc, eth]
+timeframes: [5m, 15m]
+capital_mode: global
+order_latency_ms: 55
+day_kinds: [train, validation]
