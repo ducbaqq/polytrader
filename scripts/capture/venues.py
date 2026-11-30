@@ -5,7 +5,7 @@ Why: (1) market making loses to flow that Binance does not announce: Coinbase / 
 another venue leads; (2) Kalshi lists the same 15-minute Up/Down and hourly "above" questions as Polymarket: price
 gaps between the venues; (3) Polymarket's hourly/daily "Bitcoin above K" ladders against Deribit option prices.
 
-Streams (one folder each under --out, hourly gzip files `<UTC day>T<hour>.jsonl.gz`, one line = `recv_ms<TAB>payload`):
+Streams (one folder each under --out, hourly gzip files `<UTC day>T<hour>-<process start>.jsonl.gz`, one line = `recv_ms<TAB>payload`):
   cex_coinbase, cex_okx, cex_bybit   websocket top of book, BTC and ETH, raw messages
   kalshi_markets (60 s), kalshi_book (every --poll s): 15-minute series and the hourly ladder near the money
   pm_ladder_meta (5 min), pm_ladder_book (every --poll s): Polymarket "<coin> above on <date/hour>" ladders
@@ -32,6 +32,7 @@ UA = {"User-Agent": "research-capture", "Accept": "application/json"}
 class Out:
     def __init__(self, root: Path):
         self.root, self.files, self.n = root, {}, {}
+        self.run = int(time.time())  # in every file name: a restart never appends to a gzip stream cut off mid-way
 
     def write(self, stream: str, payload) -> None:
         now = time.time()
@@ -42,7 +43,7 @@ class Out:
                 cur[1].close()
             d = self.root / stream
             d.mkdir(parents=True, exist_ok=True)
-            cur = self.files[stream] = (key, gzip.open(d / f"{key}.jsonl.gz", "at", compresslevel=4))
+            cur = self.files[stream] = (key, gzip.open(d / f"{key}-{self.run}.jsonl.gz", "at", compresslevel=4))
         s = payload if isinstance(payload, str) else json.dumps(payload, separators=(",", ":"))
         cur[1].write(f"{int(now * 1000)}\t{s}\n")
         self.n[stream] = self.n.get(stream, 0) + 1
