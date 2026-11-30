@@ -79,3 +79,14 @@ stream has been empty since). `price_feed.py` records the replacement (PolyBolt 
 Chainlink key was needed. Read-only. Output: `/opt/polytrader/live/price-feed/<UTC day>.jsonl` on the paper droplet
 (receive times are Amsterdam's, not the recorder's). Service: `systemd/polytrader-price-feed.service`.
 Open: upload the files to Spaces and read them into `rtds_price` in the analysis build.
+
+## Liquidity-reward test (`reward_quote.py`)
+One market, one minimum-size post-only bid on each outcome inside the reward band, re-centred every 30 s on the
+midpoint of the other participants' quotes (docs/research/liquidity-rewards.md). Never marketable, never sells. A
+filled side is not quoted again. Stops and cancels on `--hours`, a `HALT` file in
+`/opt/polytrader/live/reward-quote/<slug>/`, 5 errors in a row or `--max-usd` spent; Telegram on a fill and at the end.
+```
+systemd-run --unit=polytrader-reward-quote --uid=polytrader --working-directory=/opt/polytrader/app/scripts/live \
+  /opt/polytrader/ordertest/.venv/bin/python -u reward_quote.py --slug <market slug> --size 20 --hours 24
+```
+`--dry-run` logs the quotes it would keep without sending anything.
