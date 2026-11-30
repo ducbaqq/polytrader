@@ -70,6 +70,19 @@ The 10 s markout is positive on each of the four days at both latencies (55 ms: 
 
 Variant count: 3 (all pre-registered).
 
+## Size (2026-11-30, same four days, ttl 2 s, 55 ms; 2 more variants, 5 in total)
+| Shares per order | Run | Fills | Shares filled | Settlement c/sh | 10 s markout c/sh | P&L 4 days |
+|---|---|---|---|---|---|---|
+| 10 | `2026-11-30T1453-64358f` | 172 | 1,097 | +10.1 [+2.2, +18.3] | +9.7 [+7.0, +12.2] | +$111 ($28/day) |
+| 30 | `2026-11-30T1706-d5256d` | 247 | 2,656 | +11.8 [+3.3, +20.1] | +9.4 [+6.9, +11.9] | +$313 ($78/day) |
+| 100 | `2026-11-30T1715-4fe640` | 342 | 5,716 | +10.9 [+0.6, +21.0] | +9.1 [+6.3, +11.9] | +$625 ($156/day) |
+
+The per-share result does not fall with size; the filled quantity grows less than the order (5.2x the shares for 10x
+the order). Validation days alone at 100 shares: markout +8.5 [+5.2, +11.6]. Same caveats: the simulator assumes
+our larger bid changes nobody's behaviour.
+
+Paper run from Amsterdam started 2026-11-30 16:55 UTC (`configs/paper/shock-maker.yaml`).
+
 ## Extensions, pre-registered 2026-11-30 (before any run)
 Both look for more of the same fills (takers released from the hold after a fast move). **Train days only** (11-24,
 11-27; 11-30 when complete). The validation days 11-26 and 11-29 are not used: a variant that looks good here gets one
