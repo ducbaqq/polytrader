@@ -108,3 +108,31 @@ location is a necessary condition for any MM idea, not a sufficient one. Not a s
 - Measure the real London order round trip (a single post/cancel against the API, no fills) before trusting any
   latency cell.
 - Repeat on more train days recorded in London (only one London session exists).
+
+## Follow-up 2026-11-29: Amsterdam sessions at the measured order speeds
+Measured from the Amsterdam paper droplet with real post-only orders: place 50-60 ms, cancel 35-40 ms, Polymarket
+feed 12 ms, Binance futures feed 116 ms. Makers are not held; takers are held 0.2-3 s. The simulator already had
+both properties (recorded trades are the takers' post-hold fills), so the only new input is the latency.
+Same strategies and default params, replayed with `engine.run_session` on the Amsterdam paper sessions
+(`fill_report_latency_ms` 12), BTC + ETH 5m/15m. Markout = spread + 10 s adverse, c/share, 15-minute-block CIs.
+
+| Session | Strategy | Latency | Coins | Fills | Markout [95% CI] | P&L |
+|---|---|---|---|---|---|---|
+| 11-27 13:32-24:00 (train) | mm-binance-pull | 40 | BTC+ETH | 1935 | +0.16 [-0.30, +0.68] | +$15 |
+| | | 60 | BTC+ETH | 2081 | -0.03 [-0.61, +0.52] | -$40 |
+| | | 200 | BTC+ETH | 2189 | -1.08 [-1.56, -0.63] | -$139 |
+| | mm-side-pull | 40 | BTC+ETH | 948 | +0.27 [-0.37, +0.92] | +$14 |
+| | | 60 | BTC+ETH | 993 | +0.22 [-0.51, +1.01] | -$31 |
+| 11-27, BTC only (split after seeing the data) | mm-binance-pull | 40 / 60 | BTC | 1634 / 1780 | +0.61 [+0.17, +1.11] / +0.30 [-0.24, +0.77] | +$70 / +$45 |
+| | mm-side-pull | 40 / 60 | BTC | 789 / 836 | +1.05 [+0.51, +1.61] / +0.72 [+0.05, +1.43] | +$59 / +$31 |
+| 11-29 00:01-15:15 (validation, the held-out test of the BTC split) | mm-binance-pull | 40 / 60 | BTC | 2462 / 2704 | -0.13 [-0.58, +0.33] / -0.39 [-0.81, 0.00] | -$42 / -$107 |
+| | mm-side-pull | 40 / 60 | BTC | 1369 / 1466 | -0.14 [-1.00, +0.75] / -0.14 [-0.86, +0.57] | -$8 / -$22 |
+
+- At 40-60 ms market making at the touch is about break-even on both coins together; ETH is negative on its own
+  (-1.9 to -3.7 c/sh), BTC positive on 11-27.
+- The BTC-only split was chosen after seeing 11-27, so it was tested once on 11-29: **it did not repeat** (markout
+  about -0.1 c/sh, CI spans 0). One validation look spent.
+- 20 ms of order latency moves the result by $30-60 per session: the outcome sits on the edge of what we can
+  reach, and the maker fill model (queue position) is still unverified against real orders.
+
+**Verdict: not an edge.** Break-even before any model error. Variants: 9 cells (5 pre-set, 4 BTC-only).

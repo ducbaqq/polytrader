@@ -77,12 +77,14 @@ In this order:
 - [ ] Minimum-size (5 share) real orders to verify the fill model (removes "Fill model: unverified").
 - [ ] Run the best one or two candidates live on the droplet, simulated against the live book.
 - [ ] Compare paper fills with what the backtest predicted for the same period (`polydata paper replay --vs-recorder`).
-- [ ] **Taker hold from measurements** (2026-11-29): real marketable orders wait 0.2-3 s, not 250 ms. Draw the hold per
+- [x] **Taker hold from measurements** (2026-11-30: rerun at fixed measured holds, see [btc-shock-alts](strategies/btc-shock-alts.md); a per-market default in the simulator is still open)
+  (2026-11-29): real marketable orders wait 0.2-3 s, not 250 ms. Draw the hold per
   market from `hold_probe.py`'s distribution (24 h of probes in `/opt/polytrader/live/hold-probe/` on the paper droplet),
   then rerun every taker strategy. The 4h and daily markets have no hold.
-- [ ] Re-test market making with makers NOT held (place 50-60 ms, cancel 35-40 ms) against takers held 0.2-3 s.
+- [x] (2026-11-30, break-even: [mm-location](strategies/mm-location.md)) Re-test market making with makers NOT held (place 50-60 ms, cancel 35-40 ms) against takers held 0.2-3 s.
 - [ ] Run the end-of-run session build and voids in a subprocess (7 GB RSS spike on a 6 h session).
 - [ ] PolyBolt recorder feed (key required from 2026-11-30), including `price.crypto.twap` once keys exist.
+- [ ] Gap rule for 4h/1d markets: the 5 s Polymarket rule voids every 4h market (quiet books, not feed gaps).
 - [ ] Apply the Binance-gap void rule only to strategies that read Binance (`gaps.py`; changes bt results, test it).
 - [ ] Re-test market making with the taker delay and the trading-region latency.
 
