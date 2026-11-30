@@ -1,0 +1,16 @@
+# shock-maker, own-coin trigger (docs/strategies/shock-maker.md "Extensions"): each coin's own Binance shock.
+strategy: shock-maker
+params:
+  k: 4.0
+  margin: 0.03
+  signal: own
+  trigger: own
+  trade_coins: [btc, eth, sol, xrp, bnb, doge, hype, zec]
+  timeframes: [5m, 15m]
+  size: 10
+  ttl_ms: 2000
+coins: [btc, eth, sol, xrp, bnb, doge, hype, zec]
+timeframes: [5m, 15m]
+capital_mode: per_coin
+order_latency_ms: 55
+day_kinds: [train]

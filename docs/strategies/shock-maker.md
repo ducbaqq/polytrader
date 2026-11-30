@@ -82,3 +82,27 @@ the order). Validation days alone at 100 shares: markout +8.5 [+5.2, +11.6]. Sam
 our larger bid changes nobody's behaviour.
 
 Paper run from Amsterdam started 2026-11-30 16:55 UTC (`configs/paper/shock-maker.yaml`).
+
+## Extensions, pre-registered 2026-11-30 (before any run)
+Both look for more of the same fills (takers released from the hold after a fast move). **Train days only** (11-24,
+11-27; 11-30 when complete). The validation days 11-26 and 11-29 are not used: a variant that looks good here gets one
+look on the next unseen validation day (12-02). ttl 2 s, 55 ms, 10 shares, 5m + 15m, same metrics as above.
+1. **Smaller shocks on BTC**: `k` 2.5, 3 and 5 against the frozen 4 (BTC only, BTC trigger). Expectation: more fills,
+   smaller per-share edge; the question is where the 10 s markout stops covering a c or two of model error.
+2. **Own-coin trigger**: every coin is triggered by its own Binance shock (`trigger: own`, `signal: own`, k 4), all 8
+   coins. Expectation: weaker than BTC 5m because the alts' hold is about 0.2 s (BTC 5m 0.6 s and more).
+
+### Extension results (2026-11-30, train days 11-24 and 11-27 only; 4 variants, 9 in total)
+| Variant | Run | Orders | Fills | Settlement c/sh | 10 s markout c/sh | P&L 2 days |
+|---|---|---|---|---|---|---|
+| BTC, k 2.5 | `2026-11-30T1741-25f1f4` | 1,810 | 80 | +12.1 [+1.9, +22.2] | +8.0 [+5.1, +11.0] | +$57 |
+| BTC, k 3 | `2026-11-30T1743-e144a1` | 1,525 | 62 | +8.8 [-6.8, +26.2] | +6.8 [+3.8, +10.1] | +$34 |
+| BTC, k 5 | `2026-11-30T1746-0462cf` | 615 | 45 | +2.0 [-17.3, +22.6] | +11.8 [+5.4, +17.6] | +$5 |
+| own-coin trigger, 8 coins, k 4 | `2026-11-30T1738-046e34` | 3,485 | 78 | +6.5 [-6.1, +18.2] | +9.9 [+5.3, +14.9] | +$33 |
+
+- **Smaller shocks add little**: three times the orders of k 5 for under twice the fills, at a somewhat lower markout
+  (the 30 s decluster and the 2 s window cap the count). Nothing here argues for moving k off 4.
+- **The edge is BTC 5m.** With each coin on its own shock, BTC 5m has 50 of the 78 fills at +15.6 c/sh [+9.7, +21.6];
+  the 25 fills on the other seven coins have a markout around zero (SOL 5m -1.1, SOL 15m -4.9, ETH +3 to +6 on 7 fills).
+  That fits the mechanism: BTC 5m is the market with the long hold.
+- Decision: keep the frozen rule (k 4, BTC trigger). No variant goes to the validation look.
