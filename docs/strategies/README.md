@@ -20,8 +20,8 @@ reported on the second half unchanged. No validation day yet (first: 2026-11-26)
 | [mm-side-pull](mm-side-pull.md) | market-making | sim | abandoned | H1 +$18, H2 −$116 [−240, 6]; H2 adverse flow isn't preceded by Binance moves |
 | [fair-value-deviation](fair-value-deviation.md) | fair-value | screen | promoted to sim | +6.0 / +5.1¢/sh per half, CIs span 0 |
 | [fv-taker](fv-taker.md) | fair-value | sim | abandoned | H1 +9.6¢/sh, H2 −4.9¢/sh [−13, 4]; margin 3–4¢ positive in both halves (post hoc, re-test on validation days) |
-| [endgame-maker](endgame-maker.md) | endgame | sim | testing (needs validation days) | V2 (5m, last 120 s): H1 +2.0c/sh [-5.9, 9.1], H2 +4.3c/sh [-3.0, 10.4] (80 mkts), +2.3c at 400 ms; edge is settlement, not spread |
-| [endgame-maker-tf](endgame-maker-tf.md) | endgame | sim | testing (needs more days) | endgame-maker on 15m/1h/4h/1d, 5 variants: 15m last 300 s +7.1c/sh train, +5.2c/sh [-3.0, 12.1] held-out 11-27 (51 mkts), -$11 at 400 ms; 1h 3-8 fills (-$5/-$12), 4h/1d no fills: samples too small; calibration gap < 2c everywhere, CIs +-5-10c |
+| [endgame-maker](endgame-maker.md) | endgame | sim | abandoned (5m) | validation 11-26 +$41, 11-29 −$54 (−$84 at 100/400 ms), paper −$29 / −$3. Earlier: V2 (5m, last 120 s): H1 +2.0c/sh [-5.9, 9.1], H2 +4.3c/sh [-3.0, 10.4] (80 mkts), +2.3c at 400 ms; edge is settlement, not spread |
+| [endgame-maker-tf](endgame-maker-tf.md) | endgame | sim | testing (15m: 2 validation days positive, small) | 15m validation 11-26 +$38, 11-29 +$21 (+$4 at 400 ms). Earlier: endgame-maker on 15m/1h/4h/1d, 5 variants: 15m last 300 s +7.1c/sh train, +5.2c/sh [-3.0, 12.1] held-out 11-27 (51 mkts), -$11 at 400 ms; 1h 3-8 fills (-$5/-$12), 4h/1d no fills: samples too small; calibration gap < 2c everywhere, CIs +-5-10c |
 | [underdog-maker](underdog-maker.md) | fair-value (calibration) | sim | abandoned | V1 (5m, 300-120 s left, underdog mid 0.15-0.35): H1 +4.2c/sh [-5.5, 13.8], H2 -1.8c/sh [-11.7, 7.4] (176 mkts, 42 won); about -0.7c at 400 ms; same-data idea, no persistent edge |
 | [complete-set-arb](complete-set-arb.md) | complete-set-arb | screen | abandoned | the two asks never sum below 1 in 5 s snapshots (break-even ≈ 0.97–0.99 after fees) |
 | [xtf-arb](xtf-arb.md) | cross-timeframe | sim | abandoned | shared settlement holds (0/626 violations); Up_A + Down_B < 1 is real but tiny (H2 +1.9¢/pair [0.5, 3.4], ≈$1–4/half at visible size); in sim the legs fill together in 13/76 entries, P&L is unhedged legs |
@@ -45,6 +45,8 @@ reported on the second half unchanged. No validation day yet (first: 2026-11-26)
 **2026-11-26, the configs frozen on 2026-11-27, run 2026-11-29:** btc-shock-alts-btc +$220.66/day (t 2.47, FAIL on
 t only; +$215 / +$206 at 100 / 400 ms); btc-shock-alts +$70.34 (t 0.66, FAIL, −$21 at 400 ms); endgame-maker-15m
 +$37.53 (t 1.09, FAIL, −$2.52 at 400 ms). Details in each journal.
+
+**2026-11-29 (second validation day), run 2026-11-30:** endgame-maker-v2 −$54.41 (FAIL, abandoned); endgame-maker-15m +$21.19 (FAIL on size and t, positive again: stays queued). btc-shock configs not run: abandoned on the real-order test. Hold probe (3,369 probes over 19 h): BTC 5m median 0.63 s, other 5m/15m/1h 0.18-0.24 s, BTC 4h 0.02 s. Chainlink prices still arrive on RTDS without a key after the 11-30 deadline.
 
 Fixed on 2026-11-25, before any validation data exists. Each is run **unchanged** on every validation day
 (first: 2026-11-26, then every third day) from the frozen configs in `analysis/configs/validation/`, with
