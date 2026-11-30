@@ -9,6 +9,7 @@ Streams (one folder each under --out, hourly gzip files `<UTC day>T<hour>-<proce
   cex_coinbase, cex_okx, cex_bybit   websocket top of book, BTC and ETH, raw messages
   kalshi_markets (60 s), kalshi_book (every --poll s): 15-minute series and the hourly ladder near the money
   pm_ladder_meta (5 min), pm_ladder_book (every --poll s): Polymarket "<coin> above on <date/hour>" ladders
+      and the 1h Up/Down of the same hours (slug <coin>-updown-1h-<start>, the Up token's book)
   deribit_options (60 s): book summary of all BTC and ETH options (bid, ask, mark IV, underlying)
 """
 from __future__ import annotations
@@ -163,6 +164,19 @@ async def pm_ladders(out: Out, poll: float) -> None:
                         for m in ms:
                             if m["tokens"] and not m["closed"]:
                                 tokens[json.loads(m["tokens"])[0]] = {"slug": m["slug"]}
+                hr = int(time.time()) // 3600 * 3600  # the 1h Up/Down of this and the next hour (same hour as a ladder)
+                for coin in ("btc", "eth"):
+                    for h in (hr, hr + 3600):
+                        slug = f"{coin}-updown-1h-{h}"
+                        try:
+                            ev = await aget(f"https://gamma-api.polymarket.com/events?slug={slug}")
+                            m = ev[0]["markets"][0]
+                            ups = json.loads(m["clobTokenIds"])
+                            out.write("pm_ladder_meta", {"event": slug, "markets": [{"slug": slug, "tokens": m["clobTokenIds"],
+                                                                                    "end": m.get("endDate")}]})
+                            tokens[ups[0]] = {"slug": slug}
+                        except Exception:  # noqa: BLE001
+                            pass
                 listed = time.time()
             t0 = time.time()
             ids = list(tokens)
