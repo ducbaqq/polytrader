@@ -19,7 +19,7 @@ systemctl start polytrader-paper@record-btc-eth polytrader-paper@endgame-maker-v
 ```
 
 The instance name is a config stem: `paper-daily.sh` finds `analysis/configs/paper/<stem>.yaml`, then
-`configs/validation/<stem>.yaml`, then `configs/<stem>.yaml`. Configs to run: `endgame-maker-v2` (frozen validation
+`configs/validation/<stem>.yaml`, then `configs/<stem>.yaml`. Current nightly run (2026-11-30): `shock-maker`. Earlier: `endgame-maker-v2` (frozen validation
 config) and `record-btc-eth` (noop strategy, records BTC/ETH 5m + 15m). Both need only the `analysis/` uv env
 (`cd /opt/polytrader/app/analysis && uv sync`). Trading uses 0.6 to 1.4 GB per run. The end-of-run session build runs in a subprocess (measured peak about 3 GB
 for a 1 h, 8-coin session: Arrow reads one hour of the busiest stream outside DuckDB's cap) under a host-wide lock,
@@ -35,7 +35,7 @@ A run that died after its session was closed (`session/manifest.json` exists, no
 
 | Unit | What it does |
 |---|---|
-| `polytrader-paper@<stem>.timer` | starts the service daily at 00:00:30 UTC (`Persistent=true`: a missed start runs on boot) |
+| `polytrader-paper@<stem>.timer` | starts the service daily at 00:30:00 UTC (the previous day's run drains and replays until about 00:20; an earlier start is skipped while it is still active) (`Persistent=true`: a missed start runs on boot) |
 | `polytrader-paper@<stem>.service` | `paper-daily.sh`: skips sealed days (logs, exit 0), otherwise runs until 23:59:30 UTC (a late start just runs a shorter day), then `paper replay`, then writes `state/<stem>.status`. `Restart=on-failure` (60 s, at most 5 starts per hour) restarts a crashed run beside the earlier folder |
 | `polytrader-paper-archive.timer/.service` | hourly `paper-archive.sh`: uploads finished runs (`parity.json` present, or older than 1 day) to `spaces:$SPACES_BUCKET/paper/<stem>/<day>/`, verifies with `rclone check`, deletes local `session/` of runs older than `PAPER_KEEP_DAYS` (2). Results, parity and markets files stay. Under `flock` |
 | `polytrader-paper-watchdog.timer/.service` | every 5 min: `paper-watchdog.py` alerts only for a run that is not running when it should (00:05 to 23:55 UTC, not sealed), a run folder left without `results.json` (the run died, e.g. oom-kill; one alert with the `paper recover` command), a log with no line for 10 min, processing lag p99 above 2 s for 10 min, disk above 85%, a finished run with parity not passed / `clean_stop` false / no parity after 3 h. Repeats hourly ("STILL FAILING"), then "RECOVERED" |
