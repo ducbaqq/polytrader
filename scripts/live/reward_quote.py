@@ -119,6 +119,7 @@ class Quoter:
         tick = f(getattr(book, "tick_size", None) or 0.01)
         bids = [(f(x.price), f(x.size)) for x in book.bids]
         asks = [(f(x.price), f(x.size)) for x in book.asks]
+        raw_bids, raw_asks = list(bids), list(asks)
         rem = {}
         if "yes" in self.orders:
             rem[self.orders["yes"]["px"]] = self.a.size
@@ -128,11 +129,24 @@ class Quoter:
             asks = [(px, sz) for px, sz in asks if sz > 1e-6]
             ours["no"] = None
         t = targets(bids, asks, ours, self.v, self.a.frac, tick)
+        # Polymarket scores against the book's own midpoint, ours included. An order whose distance from that
+        # midpoint is still between 0.25 and 0.8 of the band stays where it is: re-centring on every move of the
+        # other quotes made another bot and this one chase each other (2026-11-30).
+        keep = set()
+        if raw_bids and raw_asks:
+            amid = (max(raw_bids)[0] + min(raw_asks)[0]) / 2
+            for side in ("yes", "no"):
+                o = self.orders.get(side)
+                if o:
+                    dist = amid - o["px"] if side == "yes" else (1 - o["px"]) - amid
+                    if 0.25 * self.v <= dist <= 0.8 * self.v:
+                        keep.add(side)
         have = {s: await self.held(s) for s in ("yes", "no")}
         cash = await self.m.get_cash()
         spent = self.cash0 - cash
         self.write(event="tick", mid=t and t[2], target=t and t[:2], have=have, cash=cash,
-                   orders={s: o["px"] for s, o in self.orders.items()}, best=[bids and max(bids)[0], asks and min(asks)[0]])
+                   orders={s: o["px"] for s, o in self.orders.items()}, keep=sorted(keep),
+                   book=[raw_bids and max(raw_bids)[0], raw_asks and min(raw_asks)[0]])
         if spent > self.a.max_usd:
             raise SystemExit(f"spent ${spent:.2f}, over --max-usd {self.a.max_usd}")
         for i, side in enumerate(("yes", "no")):
@@ -145,7 +159,10 @@ class Quoter:
                                     f"That side is no longer quoted.")
                 continue
             if t is None:
-                await self.cancel(side)
+                if side not in keep:
+                    await self.cancel(side)
+                continue
+            if side in keep:
                 continue
             px = t[i]
             cur = self.orders.get(side)
