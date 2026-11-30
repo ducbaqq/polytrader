@@ -1,0 +1,16 @@
+# Paper trading (Amsterdam droplet): shock-maker as pre-registered (docs/strategies/shock-maker.md): post-only bid on the
+# favoured side after a BTC shock, cancelled after 2 s, BTC + ETH 5m/15m. Order latency 55 ms (measured from Amsterdam).
+# Not run on sealed days. Replaces btc-shock-live as the nightly paper run (2026-11-30).
+strategy: shock-maker
+params:
+  k: 4.0
+  margin: 0.03
+  signal: beta
+  trade_coins: [btc, eth]
+  timeframes: [5m, 15m]
+  size: 10
+  ttl_ms: 2000
+coins: [btc, eth]
+timeframes: [5m, 15m]
+capital_mode: global
+order_latency_ms: 55
