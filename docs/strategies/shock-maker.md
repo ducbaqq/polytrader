@@ -106,3 +106,46 @@ look on the next unseen validation day (12-02). ttl 2 s, 55 ms, 10 shares, 5m + 
   the 25 fills on the other seven coins have a markout around zero (SOL 5m -1.1, SOL 15m -4.9, ETH +3 to +6 on 7 fills).
   That fits the mechanism: BTC 5m is the market with the long hold.
 - Decision: keep the frozen rule (k 4, BTC trigger). No variant goes to the validation look.
+
+## Slower shocks, pre-registered 2026-11-30 (before any run; train days 11-24 and 11-27 only)
+The frozen trigger is a 1 s move. Does a move of the same size in sigma terms over 3 s or 10 s leave the same stale
+flow (`window_ms` 3000 and 10000, threshold k x sig15 x sqrt(seconds), k 4, BTC only, ttl 2 s, 55 ms)? Expectation:
+weaker, since slower moves give takers time to reprice. Counted as 2 more variants (11 in total).
+
+## Early exit, pre-registered 2026-11-30 (before any run; train days 11-24 and 11-27 only)
+Holding to settlement turns a +10c edge into a bet with a standard deviation near 50c a share. Selling with resting
+orders after the fill should keep the edge that the 10 s markout shows and drop most of the variance. Variants:
+`exit_ms` 10000 and 60000 (post-only SELL one tick above the best bid, re-placed every 2 s up to 5 times, the rest
+held), BTC only, k 4, ttl 2 s, 55 ms. Metric: P&L per market with its spread across markets (mean, standard deviation,
+t), against the same run without exit. 2 more variants (13 in total).
+
+## Liquidation trigger and the model filter (2026-11-30, train days)
+Event study without the simulator (`a 2 s bid one tick under the ask of the favoured BTC 5m/15m token, arriving 135 ms
+after the event, filled by any trade through it`), scratch script:
+| Event | Events | Fills | 10 s markout c/sh |
+|---|---|---|---|
+| 4-sigma 1 s BTC shock (method check) | 1,437 | 458 | +6.8 [+5.6, +8.1] (5m +9.6) |
+| liquidations >= $60k / $200k / $500k in a second, no shock within 5 s | 120 / 53 / 16 | 76 / 30 / 13 | +0.0 / -0.3 / +1.1, CIs span 0 |
+| random times, random side | 400 | 300 | -0.1 [-1.1, +0.8] |
+
+Liquidations by themselves leave no stale flow. The shock does, even with no fair-value condition at all (the study
+has no margin rule and 7x the simulator's fills), so one more pre-registered variant: `margin: -0.5` (always bid one
+tick under the ask after a shock), BTC, train days. 14 variants in total.
+
+## Results of the 2026-11-30 variants (BTC only, train days 11-24 and 11-27, ttl 2 s, 55 ms)
+| Variant | Run | Orders | Buys | Entry markout c/sh | P&L 2 days | Per market: mean, sd, t (n) |
+|---|---|---|---|---|---|---|
+| base (1 s shock, hold) | `2026-11-30T2139-c7539f` | 1,031 | 53 | +15.0 | +$31.1 | +0.78, 4.78, 1.03 (40) |
+| 3 s shock | `2026-11-30T2141-62ce7a` | 470 | 43 | +9.1 | +$0.2 | +0.01, 4.35, 0.01 (30) |
+| 10 s shock | `2026-11-30T2144-7a4bb1` | 215 | 21 | +8.1 | -$20.2 | -1.44, 4.85, -1.11 (14) |
+| exit from 10 s | `2026-11-30T2147-8cb489` | 1,138 | 53 | +15.0 | **+$38.8** | **+0.97, 2.86, 2.15** (40); 54% of the shares sold |
+| exit from 60 s | `2026-11-30T2149-f9a413` | 1,126 | 53 | +15.0 | +$32.9 | +0.82, 3.60, 1.44 (40); 44% sold |
+| no model filter (`margin -0.5`) | see `shockmargin` run of 2026-11-30 | 1,586 | 76 | +11.6 [+7.0, +15.9] | +$53.7 | +0.98, 4.72, 1.53 (55) |
+
+- **Slower shocks add nothing**: fewer events, a smaller markout, no settlement profit. The 1 s trigger stays.
+- **Selling from 10 s after the fill** keeps the profit (+$38.8 against +$31.1) and cuts the per-market standard
+  deviation from 4.78 to 2.86, although only about half the shares find a buyer in 10 s of resting offers. The t value
+  doubles. Candidate for the real-order version, where the account is small.
+- **Without the fair-value condition**: 43% more fills at a lower markout, more profit. Candidate.
+- Both candidates are train-day results on 40-55 markets. The frozen rule is unchanged; each gets one look on the
+  next unseen validation day (12-02) before anything depends on it.
