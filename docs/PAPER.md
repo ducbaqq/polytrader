@@ -119,3 +119,10 @@ Markets settle on the Chainlink price, then are confirmed against Polymarket's o
 A 1 h and a 6 h paper run of `endgame-maker-v2` (journal: [strategies/endgame-maker.md](strategies/endgame-maker.md)).
 The 6 h session passed parity (2.43M decisions, 0 mismatches). That shows the runner reproduces its own session;
 it is **not evidence of edge** (6 h P&L: -$6.64 Chainlink-settled, +$13.36 with Polymarket outcomes).
+
+## Chainlink prices after 2026-11-30
+Polymarket switched the RTDS price topics off on 2026-11-30 13:48 UTC. With `POLYDATA_PRICE_FEED_DIR` set (the systemd
+unit sets it), the runner reads Chainlink prices from the files the capture service writes
+(`scripts/live/price_feed.py`, PolyBolt, needs CLOB credentials the runner itself never holds) through
+`paper/feeds/pricefile.py`; rows are the same `rtds_price` rows as before. Without the variable it still connects to
+RTDS and admits no market. A capture that stops for 5 s counts as a closed connection.
