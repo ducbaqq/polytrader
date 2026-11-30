@@ -45,3 +45,19 @@ resting order. underdog-maker stays abandoned.
 Market making on six smaller coins (SOL, XRP, BNB, DOGE, HYPE, ZEC 5m) with Amsterdam timing at 60 ms, session
 2026-11-27 09:04-24:00: markout -0.19 [-0.86, +0.49] (mm-binance-pull, 811 fills) and -0.04 [-0.94, +0.87]
 (mm-side-pull, 540 fills). Break-even, like BTC and ETH.
+
+## 5. More slices and a counterparty match (same day)
+Losers (ranked on 11-24 + 11-27) on 11-26 + 11-29: buying Up -4.8% ($622k) against buying Down +0.8% ($588k); by 4 h
+block UTC +0.5 / -1.5 / -1.2 / -3.9 / -0.2 / -6.2%; trades above 20 shares -3 to -4%, smaller ones about +1%. In 5m
+markets by seconds into the window: before the start +11.2%, 0-15 s -10.6%, 15-30 s -19.2%, 30-60 s -5.3%, later about
+-1%. Everyone else: 15-30 s -5.2%, otherwise within +-1.5%.
+Simulated maker fills matched to the taker flow of the same market and second (coarse: the Data API timestamp is in
+seconds; 48-64% of fills matched): touch market making on BTC, 11-29, markout +0.5 to +1.2 c/sh in seconds with some
+loser flow against -0.4 to -0.8 with none (4 runs, 370-770 against 475-900 fills); underdog-maker shows no difference.
+About 1c, known only after the fill: not a rule.
+
+## 6. Rules read 2026-11-30 (Gamma)
+Hourly and daily "<coin> above K" ladders settle on Binance <coin>/USDT candle closes (1h candle; 1m candle at noon ET),
+fee rate 0.01. The 1h Up/Down settles on the Chainlink 60 s TWAP against the price at the start. A 1h Up/Down leg
+against a ladder leg is therefore not riskless. CLOB `seconds_delay` is 0 on all of them, including markets with a
+measured 0.2 s hold: the flag does not tell whether a market has the taker hold.
