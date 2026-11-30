@@ -71,3 +71,11 @@ Each line of `orders.jsonl` has the simulated order (`paper`), `age_ms` (wall ti
 and the mirror seeing it), `send_ms` / `resp_ms`, and the real outcome (`got_shares`, `fill_px`, or `unfilled` /
 `skipped` / `error`). The simulated fill of the same order is the `fill` line with the same `order_id` and `budget` in
 the paper run's `live_orders.jsonl` (and `fills.parquet` after the run).
+
+## Price feed (`price_feed.py`)
+Polymarket stopped sending Chainlink prices on the old RTDS feed on 2026-11-30 13:48 UTC (the recorder's `rtds_price`
+stream has been empty since). `price_feed.py` records the replacement (PolyBolt `prices.crypto` and the 60 s
+`prices.crypto.twap` the markets settle on, provider Chainlink, 8 coins) with the account's CLOB credentials; no
+Chainlink key was needed. Read-only. Output: `/opt/polytrader/live/price-feed/<UTC day>.jsonl` on the paper droplet
+(receive times are Amsterdam's, not the recorder's). Service: `systemd/polytrader-price-feed.service`.
+Open: upload the files to Spaces and read them into `rtds_price` in the analysis build.

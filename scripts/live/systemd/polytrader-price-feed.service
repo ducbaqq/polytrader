@@ -1,0 +1,16 @@
+[Unit]
+Description=Polytrader price feed (records PolyBolt Chainlink prices and the 60 s TWAP; read-only, no orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+ExecStart=/opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/price_feed.py
+Restart=always
+RestartSec=5
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target
