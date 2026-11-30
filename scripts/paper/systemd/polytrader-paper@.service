@@ -11,6 +11,7 @@ Type=simple
 User=polytrader
 Group=polytrader
 # %i is a config stem; paper-daily.sh finds configs/paper/%i.yaml, configs/validation/%i.yaml or configs/%i.yaml
+Environment=POLYDATA_PRICE_FEED_DIR=/opt/polytrader/live/price-feed
 ExecStart=/bin/bash /opt/polytrader/app/scripts/paper/paper-daily.sh %i
 Restart=on-failure
 RestartSec=60

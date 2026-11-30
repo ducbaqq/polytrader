@@ -73,17 +73,25 @@ def load_paper_config(path: str, coins=None, sets=()) -> tuple[RunConfig, dict]:
 
 
 def live_feeds(cfg: RunConfig):
-    """The live feeds factory: Polymarket discovery + CLOB (built once per session), RTDS Chainlink, Binance."""
+    """The live feeds factory: Polymarket discovery + CLOB (built once per session), Chainlink, Binance. Chainlink
+    comes from the local PolyBolt capture when `POLYDATA_PRICE_FEED_DIR` is set (feeds/pricefile.py), else from RTDS
+    (silent since 2026-11-30)."""
+    import os
+
     from polydata.paper.feeds.binance import BinanceFeed
     from polydata.paper.feeds.polymarket import PolymarketFeed
     from polydata.paper.feeds.rest import Rest
+    from polydata.paper.feeds.pricefile import PriceFileFeed
     from polydata.paper.feeds.rtds import RtdsFeed
     from polydata.paper.feeds.series import series_for
+
+    pf_dir = os.environ.get("POLYDATA_PRICE_FEED_DIR")
 
     def factory(ingest, clock):
         emit, event = ingest.on_rows, ingest.on_event
         feeds = [PolymarketFeed(series_for(cfg.coins, cfg.timeframes), emit, event, Rest(clock, event), clock),
-                 RtdsFeed(emit, event, clock), BinanceFeed(cfg.coins, emit, event, clock)]
+                 PriceFileFeed(pf_dir, emit, event, clock) if pf_dir else RtdsFeed(emit, event, clock),
+                 BinanceFeed(cfg.coins, emit, event, clock)]
 
         async def run(f):
             try:
