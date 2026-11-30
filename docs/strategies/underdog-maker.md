@@ -88,3 +88,9 @@ most. No frozen validation config was written (H2 is not positive). Variants tri
 ## Next
 Nothing queued. Revisit only if a longer sample (several validation days) is available, e.g. as a cheap extra run on
 2026-11-26 with the unchanged defaults; do not tune further.
+
+## Whole-window rerun, 2026-11-30 (prompted by docs/research/taker-flow-study.md)
+Start 900 s, stop 30 s, band 0.20-0.40, 5m + 15m, 8 coins, 55 ms, days 11-24, 11-26, 11-27, 11-29 (the hypothesis came
+from trade data of the same four days, so this is a consistency check, not a validation). Run
+`2026-11-30T1954-d28ef2`: 4,708 fills, settlement -0.14 c/sh [-1.69, +1.45], 10 s markout -1.23 [-1.50, -0.96].
+Still abandoned: the resting bid is filled when the underdog is falling.
