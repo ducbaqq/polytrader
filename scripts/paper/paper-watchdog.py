@@ -194,6 +194,23 @@ def check_dead(state: dict) -> dict[str, str]:
     return out
 
 
+PRICE_FEED = Path("/opt/polytrader/live/price-feed")
+PRICE_FEED_STALE_S = 300
+
+
+def check_price_feed(now: datetime) -> dict[str, str]:
+    """The PolyBolt Chainlink capture (scripts/live/price_feed.py): its newest file must have grown in the last 5 min.
+    Not checked on a host that never ran it (no folder)."""
+    if not PRICE_FEED.is_dir():
+        return {}
+    files = sorted(PRICE_FEED.glob("*.jsonl"))  # the newest file: no false alarm in the second after midnight
+    age = time.time() - files[-1].stat().st_mtime if files else None
+    if age is None or age > PRICE_FEED_STALE_S:
+        how = "has no file" if age is None else f"has written nothing for {age / 60:.0f} min"
+        return {"price-feed": f"Chainlink price capture {how}. Check: systemctl status polytrader-price-feed"}
+    return {}
+
+
 def main() -> int:
     now = datetime.now(timezone.utc)
     try:
@@ -206,6 +223,7 @@ def main() -> int:
     active.update(check_disk())
     active.update(check_finished(state))
     active.update(check_dead(state))
+    active.update(check_price_feed(now))
 
     sent = state.setdefault("sent", {})
     t = time.time()

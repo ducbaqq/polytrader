@@ -44,10 +44,11 @@ REMIND_MIN = 180
 DAILY_HOUR_UTC = 7  # 08:00 in Prague (winter), 09:00 summer
 
 # Streams that must have rows every minute. Minimum rows per minute for rate checks
-# (normal rates: bn_fut_mark 480 = 8 symbols x 60, rtds_price ~840 = 14 symbols x 60).
+# (normal rate: bn_fut_mark 480 = 8 symbols x 60). rtds_price is not checked: Polymarket switched the RTDS price
+# topics off on 2026-11-30; the paper droplet records the replacement (scripts/live/price_feed.py, own watchdog check).
 FLOWING = ["bn_spot_trade", "bn_spot_bbo", "bn_spot_depth", "bn_fut_trade", "bn_fut_bbo", "bn_fut_depth",
-           "bn_fut_mark", "pm_price_change", "pm_best_bid_ask", "rtds_price"]
-MIN_RATE = {"bn_fut_mark": 400, "rtds_price": 600}
+           "bn_fut_mark", "pm_price_change", "pm_best_bid_ask"]
+MIN_RATE = {"bn_fut_mark": 400}
 
 
 # ---------------------------------------------------------------------------------------------
