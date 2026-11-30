@@ -113,3 +113,9 @@ is why V3 and V4 see only 3 to 8 fills.
 - Calibration cells at 1h/4h are too thin to measure a 1-2c gap on one or two days (CI +-10c or n < 10).
 - Block bootstrap CIs collapse when every fill wins (V2 15m 120 s): report the win/loss counts next to them.
 - Longer timeframes lose most markets to the data-gap void rule, which also cuts the fills.
+
+## Validation day 2026-11-29 (frozen `configs/validation/endgame-maker-15m.yaml`, second validation look)
+Run `2026-11-30T1211-783e7e`, all coins 15m: **+$21.19/day**, 142 fills, 8,473 orders, 135/768 markets voided; +$33.41 at 100 ms,
++$4.41 at 400 ms. With 11-26 (+$37.53, t 1.09, -$2.52 at 400 ms) that is two small positive validation days, neither significant, and the
+5m version of the same idea failed on this day. Status stays **testing**: keep in the validation queue (next 12-02, 12-05); at 10 shares
+it is $20-40/day on 8 coins, so it needs size headroom as well as two more positive days to matter.

@@ -1,6 +1,6 @@
 # endgame-maker
 
-**Family:** endgame | **Status:** testing (needs validation days)
+**Family:** endgame | **Status:** abandoned (2026-11-30: second validation day negative at every latency; paper runs negative)
 **Current version:** (see runs) | **sim_version:** 2127ec99eafd
 
 ## Hypothesis
@@ -125,3 +125,10 @@ block t = 0.88 → verdict FAIL (provisional): positive but far from the signifi
 Reading: positive in train H1, train H2, this validation day and the London paper run (Polymarket outcomes), but no single reading is
 significant. Status stays **testing**: needs more validation days; the per-share edge must be re-estimated with the taker-delay sim
 (no effect on post-only quotes) and on London-timed data.
+
+## Validation day 2026-11-29 (frozen V2 config, run unchanged; second validation look)
+Run `2026-11-30T1117-c6597c`, all coins 5m: **-$54.41/day**, 354 fills, 12,422 orders, 182/2,304 markets voided; -$83.70 at 100 ms,
+-$83.32 at 400 ms. Paper runs from Amsterdam (simulated fills): 2026-11-27 -$28.62 (237 fills, recovered run), 2026-11-29 00:01-15:15
+-$3.39 (217 fills, 6 outcome mismatches against Gamma out of 1,424 markets: the paper Chainlink reconstruction is wrong on close calls).
+Reading: +$41 on 11-26 and -$54 on 11-29 is what zero edge looks like; both paper runs are negative. **Status: abandoned** for 5m.
+The 15m variant is tracked in [endgame-maker-tf](endgame-maker-tf.md).
