@@ -61,3 +61,16 @@ Hourly and daily "<coin> above K" ladders settle on Binance <coin>/USDT candle c
 fee rate 0.01. The 1h Up/Down settles on the Chainlink 60 s TWAP against the price at the start. A 1h Up/Down leg
 against a ladder leg is therefore not riskless. CLOB `seconds_delay` is 0 on all of them, including markets with a
 measured 0.2 s hold: the flag does not tell whether a market has the taker hold.
+
+## 7. Taker hold on the ladders (timing probes, 2026-11-30 21:24 UTC, `scripts/live/ladder_probe.py`)
+15 unmatchable $1 probes each (round trip minus an API ping, first probe left out), none filled:
+
+| Market | Hold, median (min-max) |
+|---|---|
+| BTC hourly ladder ("above 58,800 at 5PM ET") | 178 ms (143-229) |
+| BTC daily ladder ("above 58k on December 1") | **24 ms (14-43): no hold** |
+| control: BTC 4h Up/Down | 25 ms (10-39) |
+| control: BTC 5m Up/Down | 433 ms (180-1,768), 7 probes |
+
+The daily ladder (and 4h) can be taken without the hold, at the 0.01 fee rate. Whether its quotes lag Binance after a
+shock is not known yet (the capture polls its books every 5 s since 2026-11-30 19:00 UTC).
