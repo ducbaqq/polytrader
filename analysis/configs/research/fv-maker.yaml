@@ -1,0 +1,14 @@
+# fv-maker (docs/strategies/fv-maker.md): fair-value signals as short post-only bids.
+#   cd analysis && uv run polydata bt run configs/research/fv-maker.yaml --days 2026-11-24 2026-11-27
+strategy: fv-maker
+params:
+  margin: 0.03
+  ttl_ms: 2000
+  min_tau_s: 60
+  timeframes: [5m, 15m]
+  size: 10
+coins: [btc, eth, sol, xrp]
+timeframes: [5m, 15m]
+capital_mode: per_coin
+order_latency_ms: 55
+day_kinds: [train]
