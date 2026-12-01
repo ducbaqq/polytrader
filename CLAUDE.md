@@ -27,7 +27,7 @@ Guidelines for AI assistants working on this codebase.
 - After changing `src/recorder/`, run `npm run build`. Deploy steps are in `docs/RECORDER.md#operations`.
 
 - **The paper runner never places real orders** (no keys, signing or order endpoints). Trust a paper result only after `polydata paper replay` parity passes.
-- **Real orders come only from `scripts/live/`** (guide `scripts/live/README.md`): `mirror.py` copies a paper run's simulated orders at small size, with a loss limit and other stops; `hold_probe.py` and `ladder_probe.py` send unmatchable timing probes; `reward_quote.py` keeps one minimum-size resting quote in one market for the liquidity-reward test. Each new use of real orders needs the user's explicit OK. Never add order placement to the `polydata` package, never loosen a stop or raise the size without the user's explicit OK, and keep `configs/paper/btc-shock-live.yaml` frozen while the test runs.
+- **Real orders come only from `scripts/live/`** (guide `scripts/live/README.md`): `mirror.py` copies a paper run's simulated orders at small size, with a loss limit and other stops (`--maker`: its post-only orders, cancelled after 2 s); `hold_probe.py` and `ladder_probe.py` send unmatchable timing probes; `reward_quote.py` keeps one minimum-size resting quote in one market for the liquidity-reward test. Each new use of real orders needs the user's explicit OK. Never add order placement to the `polydata` package, never loosen a stop or raise the size without the user's explicit OK, and keep `configs/paper/btc-shock-live.yaml` frozen while the test runs.
 
 ## Backtester (`analysis/src/polydata/bt/`, `screen.py`)
 

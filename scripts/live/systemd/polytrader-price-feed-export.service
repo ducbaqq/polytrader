@@ -1,0 +1,9 @@
+[Unit]
+Description=Polytrader price feed export (Chainlink capture -> recorder-format raw files in the bucket)
+
+[Service]
+Type=oneshot
+User=polytrader
+Group=polytrader
+EnvironmentFile=/opt/polytrader/.env
+ExecStart=/opt/polytrader/app/scripts/live/price-feed-export.sh

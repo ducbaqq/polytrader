@@ -149,3 +149,39 @@ tick under the ask after a shock), BTC, train days. 14 variants in total.
 - **Without the fair-value condition**: 43% more fills at a lower markout, more profit. Candidate.
 - Both candidates are train-day results on 40-55 markets. The frozen rule is unchanged; each gets one look on the
   next unseen validation day (12-02) before anything depends on it.
+
+## 2026-12-01: paper day, third train day, real-order test built
+**Paper (Amsterdam, 2026-11-30 16:55-24:00 UTC, frozen rule, BTC + ETH)**: 330 orders, 17 fills in 13 markets,
+replay parity passed. All fills: 10 s markout **+9.9c** a share, settlement +8.7c, +$10.26. The run's own P&L line
+says -$3.64 because 40 of 224 markets were voided for 1-3.5 s Binance gaps on the droplet and four of the winning
+fills (+$13.9) sat in them; a real order would have kept them. BTC 5m: 12 fills, +9.6c. Two outcome mismatches
+(paper Chainlink settlement against Gamma), neither in a traded market.
+
+**Third train day (2026-11-30, the first day built from the PolyBolt Chainlink export; 13:48-14:02 has no ticks)**:
+no parameter was chosen on it.
+
+| Variant (ttl 2 s, 55 ms) | Run | Orders | Buys | Entry markout c/sh | Settlement c/sh | P&L | Per market: mean, sd, t (n) |
+|---|---|---|---|---|---|---|---|
+| frozen rule, BTC + ETH | `2026-12-01T0844-9fe36c` | 1,098 | 57 | +10.6 | +5.2 | +$18.6 | +0.50, 4.39, 0.70 (37) |
+| BTC base | `2026-12-01T0843-ea7e6e` | 629 | 53 | +12.1 | +7.5 | +$23.8 | +0.72, 4.17, 0.99 (33) |
+| BTC, exit from 10 s | `2026-12-01T0843-293322` | 752 | 53 | +12.1 | n/a | **+$29.2** | **+0.88, 3.00, 1.69** (33); 52% of the shares sold |
+| BTC, no model filter | `2026-12-01T0843-e87a5f` | 977 | 80 | +9.6 | +3.3 | +$16.3 | +0.33, 4.13, 0.56 (50) |
+
+- The frozen rule's markout holds on a fifth day (+10.6c; BTC 5m +11.7c on 47 fills; ETH 15m 4 fills, negative).
+- The early exit repeats: more profit than holding and a per-market sd of 3.0 against 4.2. Over the three train days
+  (BTC): hold +$55, exit +$68. It stays the candidate for the real version.
+- The no-filter variant does not repeat as an improvement: more fills, lower markout, less profit than base on this day
+  (three days: +$70 against +$55, all of the difference from 11-24/11-27). Weaker candidate.
+- Paper against backtest on the same 7 hours: backtest (Singapore data) 18 fills in 14 markets, paper (Amsterdam, live)
+  17 fills in 13 markets, 8 markets in common. Same rate and markout from two locations and two fill simulations
+  fed by different receive times; which shock fills is noisy.
+- Validation day 12-02 is still unseen: one look each for the frozen rule, the exit variant and the no-filter variant.
+
+**Real-order test (built, not started; needs the user's OK)**: `scripts/live/mirror.py --maker` follows the paper run
+`configs/paper/shock-maker-live.yaml` (frozen rule, BTC 5m/15m, strategy clock 150 ms behind wall time) and copies
+each simulated post-only BUY as a real post-only BUY of 5 shares, cancelled 2 s after sending, held to settlement and
+redeemed by the sweep. Stops: loss $15, at most $12 tied, 400 orders a day, orders older than 400 ms skipped, halt if
+a cancel fails four times or after five order errors. The real order arrives about 200-250 ms after the Binance tick
+(150 ms clock + 55 ms); the backtest at 200 ms latency kept the edge (+10.5c). Pass criterion written before the
+start: after 100 real fills, mean 10 s markout above +4c a share and real fill rate at least half the paper run's.
+Fail: markout at or below 0 after 100 fills, or the loss stop. Dry run since 2026-12-01 08:27 UTC.

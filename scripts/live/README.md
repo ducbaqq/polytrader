@@ -65,6 +65,17 @@ systemctl stop polytrader-live-mirror@btc-shock-live             # stop sending 
 sealed days (each is recorded as a look). The rule is frozen while the test runs; if it is ever changed, the sealed
 days it traded live count as used for this strategy.
 
+## Resting-order mode (`--maker`): the shock-maker test
+
+`mirror.py --stem shock-maker-live --maker` copies the paper run's post-only BUYs instead of its taker orders: a real
+post-only BUY of `--shares` at the same price, cancelled `--ttl-ms` (2000) after sending, then one `get_order` to read
+how much was matched. Same stops as above, plus: a post-only order rejected because it would cross is logged as
+`crossed` (a measurement, not an error); resting dollars count against `--max-tied`; an order that cannot be cancelled
+after four tries halts the mirror with a Telegram message. It cancels only its own order ids, so it can share the
+account with `reward_quote.py`. Paper config `configs/paper/shock-maker-live.yaml` (frozen rule, BTC 5m/15m, clock
+150 ms behind wall time), unit `systemd/polytrader-live-maker@.service` (5 shares, loss limit $15, at most $12 tied,
+orders older than 400 ms skipped). Needs the user's explicit OK before it is started without `--dry-run`.
+
 ## Reading the result
 
 Each line of `orders.jsonl` has the simulated order (`paper`), `age_ms` (wall time between the paper run emitting it
@@ -78,7 +89,11 @@ stream has been empty since). `price_feed.py` records the replacement (PolyBolt 
 `prices.crypto.twap` the markets settle on, provider Chainlink, 8 coins) with the account's CLOB credentials; no
 Chainlink key was needed. Read-only. Output: `/opt/polytrader/live/price-feed/<UTC day>.jsonl` on the paper droplet
 (receive times are Amsterdam's, not the recorder's). Service: `systemd/polytrader-price-feed.service`.
-Open: upload the files to Spaces and read them into `rtds_price` in the analysis build.
+
+`price_feed_export.py` (hourly, `systemd/polytrader-price-feed-export.timer`, run through `price-feed-export.sh`)
+writes each finished hour as a recorder-format file `raw/<day>/<HH>/rtds_price.polybolt.tsv.zst` and copies it to the
+bucket, so `polydata sync` and `build` pick the prices up like any recorder file (rows have `conn` = `f`; nothing in
+the bucket is deleted). The 60 s TWAP channel is recorded but not exported yet.
 
 ## Liquidity-reward test (`reward_quote.py`)
 One market, one minimum-size post-only bid on each outcome inside the reward band, re-centred every 30 s on the

@@ -165,6 +165,9 @@ class Quoter:
             if side in keep:
                 continue
             px = t[i]
+            other = self.orders.get("no" if side == "yes" else "yes")
+            if other:  # never cross our own kept order on the other outcome (Polymarket rejects it: 12-01 05:39 stop)
+                px = min(px, round(1 - other["px"] - tick, 6))
             cur = self.orders.get(side)
             if cur and abs(cur["px"] - px) < tick - 1e-9:
                 continue

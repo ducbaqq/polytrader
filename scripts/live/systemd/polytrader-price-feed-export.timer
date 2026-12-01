@@ -1,0 +1,9 @@
+[Unit]
+Description=Hourly export of the Chainlink capture to the bucket
+
+[Timer]
+OnCalendar=*-*-* *:07:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

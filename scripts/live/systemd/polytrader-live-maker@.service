@@ -1,0 +1,19 @@
+[Unit]
+Description=Polytrader live maker mirror of paper run %i (real post-only orders, 5 shares, cancelled after 2 s)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+# Limits approved by the user for the shock-maker test; never raise them without a new explicit OK.
+ExecStart=/opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/mirror.py --stem %i --maker --ttl-ms 2000 --shares 5 --max-loss 15 --max-tied 12 --max-age-ms 400 --max-orders 400 --coins btc --timeframes 5m 15m
+Restart=on-failure
+RestartSec=30
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target
