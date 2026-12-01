@@ -177,6 +177,18 @@ class Mirror:
                                 await self.market(slug)
                             except Exception as e:  # noqa: BLE001 - not listed yet: the next pass retries
                                 self.say(f"prefetch {slug}: {type(e).__name__}: {self.scrub(e, 120)}")
+            if getattr(self.a, "maker", False) and not self.a.dry_run:
+                # the SDK reads a token's settings over HTTP before its first order and keeps them 10 minutes: load
+                # them ahead of time (signing a throwaway order locally; nothing is posted)
+                for slug, mk in list(self.markets.items()):
+                    if mk["end"] > t and t - mk.get("warmed", 0) > 420:
+                        try:
+                            for tok in (mk["up"], mk["down"]):
+                                await self.client.create_limit_order(asset_id=tok, price="0.5", size="5", side="BUY",
+                                                                     post_only=True)
+                            mk["warmed"] = t
+                        except Exception as e:  # noqa: BLE001 - the order itself will load them if this failed
+                            self.say(f"pre-load {slug}: {type(e).__name__}: {self.scrub(e, 120)}")
             for slug in [s for s, m in self.markets.items() if m["end"] < t - 3600 and s not in self.state["positions"]]:
                 del self.markets[slug]
             await asyncio.sleep(20)
@@ -252,11 +264,16 @@ class Mirror:
         self.resting += shares * px
         try:
             try:
-                r = await self.client.place_limit_order(asset_id=asset, price=str(px), size=str(shares), side="BUY",
-                                                        post_only=True)
+                # sign first (uses the SDK's per-token settings, pre-loaded by `prefetch`), then post: the two times
+                # are logged apart, so a slow answer can be told from a slow lookup on our side
+                signed = await self.client.create_limit_order(asset_id=asset, price=str(px), size=str(shares),
+                                                              side="BUY", post_only=True)
+                rec["signed_ms"] = now_ms()
+                r = await self.client.post_order(signed)
                 rec["resp_ms"] = now_ms()
                 rec["resp_type"] = type(r).__name__
                 rec["message"] = self.scrub(getattr(r, "message", "") or getattr(r, "error", "") or "", 200)
+                rec["place_status"] = str(getattr(r, "status", ""))
                 if type(r).__name__ == "AcceptedOrder":
                     oid = str(getattr(r, "order_id", "") or getattr(r, "id", "") or "")
                     rec["order_id"] = oid[:18]
@@ -288,13 +305,31 @@ class Mirror:
                             break
                         await asyncio.sleep(0.25 * (attempt + 1))
                 rec["cancel_done_ms"] = now_ms()
-                try:
-                    st = await self.client.get_order(order_id=oid)
-                    got = float(getattr(st, "size_matched", 0) or 0)
-                    rec["status"] = str(getattr(st, "status", ""))
-                except Exception as e:  # noqa: BLE001
-                    rec["status_error"] = f"{type(e).__name__}: {self.scrub(e, 160)}"
-                    got = shares if not cancelled else 0.0  # unknown: assume the worst for the loss stop
+                # Right after a cancel the order can still read LIVE, or "not found" (2026-12-01): ask again a few
+                # times, and if it never settles take the truth from the token balance.
+                settled = False
+                for attempt in range(4):
+                    try:
+                        st = await self.client.get_order(order_id=oid)
+                        got = float(getattr(st, "size_matched", 0) or 0)
+                        rec["status"] = str(getattr(st, "status", ""))
+                        rec.pop("status_error", None)
+                        if "LIVE" not in rec["status"].upper():
+                            settled = True
+                            break
+                    except Exception as e:  # noqa: BLE001
+                        rec["status_error"] = f"{type(e).__name__}: {self.scrub(e, 160)}"
+                    await asyncio.sleep(0.4)
+                rec["status_tries"] = attempt + 1
+                if not settled:
+                    try:
+                        held = await self.token_balance(mk, "up" if o["token"] == "Up" else "down")
+                        known = self.state["positions"].get(o["slug"], {}).get(o["token"], 0.0)
+                        got = max(0.0, min(shares, held - known))
+                        rec["from_balance"] = True
+                    except Exception as e:  # noqa: BLE001
+                        rec["balance_error"] = f"{type(e).__name__}: {self.scrub(e, 160)}"
+                        got = shares if not cancelled else got  # unknown: assume the worst for the loss stop
                 if not cancelled:
                     self.halt(f"could not cancel order {oid[:18]} in {o['slug']} (resting BUY {shares} at {px})")
         finally:

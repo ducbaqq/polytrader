@@ -185,3 +185,40 @@ a cancel fails four times or after five order errors. The real order arrives abo
 (150 ms clock + 55 ms); the backtest at 200 ms latency kept the edge (+10.5c). Pass criterion written before the
 start: after 100 real fills, mean 10 s markout above +4c a share and real fill rate at least half the paper run's.
 Fail: markout at or below 0 after 100 fills, or the loss stop. Dry run since 2026-12-01 08:27 UTC.
+
+## 2026-12-01: real orders arrive seconds late after a shock; the edge does not survive that (status: failing)
+Real test started 08:58 UTC with the user's go (5 shares, limits as above). First 11 real orders: **0 fills**; the paper
+run it copies had 2 fills among those 11.
+- Our side is fast: signing 6-13 ms (token settings pre-loaded), order seen 5-10 ms after the paper run publishes it,
+  sent about 0.3 s after the Binance move. Polymarket's answer to the post-only order then took 66 ms to 5.2 s:
+  1 under 150 ms, 4 between 0.15 and 1 s, 1 between 1 and 3 s, **5 over 3 s** (three of them 3.38-3.40 s). Status at
+  acceptance `live`: these orders are not in the documented taker delay (docs: only marketable orders are held); the
+  engine is behind. Polymarket's own figure for the current CLOB is p99 order placement 1.55 s.
+- One traced event (09:41:47 UTC, session feed): Binance drops at +0 s; the Down book shows no change and no trade
+  until +3.3 s; first trades at +2.5 s are buyers of Down at the ask; our bid at 0.53, sent at +0.3 s, is acknowledged
+  at +5.5 s with the best bid at 0.67.
+- Both paper-filled orders: the paper fill is 0.3 s and 1.2 s after placing, the real order was acknowledged 3.4 s
+  after sending. The trade the simulator matched us with printed before we were on the book.
+- History, 2026-11-30, 327 shock orders in BTC 5m: sell prints at or below our bid within 2 s in 19% of them, at a
+  median of 0.46 s after our decision, 82% of them before the favoured token's bid first rises (median 0.67 s; 4 ticks
+  or more at 1.3 s). The simulator's fills sit in the window where the real engine has not yet processed our order.
+- Backtest with the order delay we measure instead of 55 ms (BTC, train days 11-24, 11-27, 11-30, ttl 2 s; three more
+  variants, 18 in total):
+
+| Order latency | Run | Buys (3 days) | Entry markout c/sh | Settlement c/sh | P&L | t per market (n) |
+|---|---|---|---|---|---|---|
+| 55 ms (as registered) | earlier runs | 106 | +12 to +15 | +7.5 (11-30) | +$55 | about 1.0 per pair of days |
+| 1,000 ms | `2026-12-01T1009-dc033d` | 22 | +8.5 | -9.8 | -$15.9 | -0.75 (17) |
+| 2,000 ms | `2026-12-01T1009-73adad` | 26 | -5.9 | -11.2 | -$20.3 | -1.27 (18) |
+| 3,500 ms | `2026-12-01T1009-9b6f04` | 21 | +1.1 | +4.2 | +$6.3 | 0.40 (16) |
+
+**Reading**: the +10c markout exists only for an order that is on the book within a few hundred milliseconds of the
+shock. The earlier latency checks stopped at 200 ms because 55 ms was the measured post-only round trip, measured in
+calm minutes; after a shock it is seconds, the same mistake as the 250 ms taker hold. At 1-3.5 s the fills fall by 80%
+and the rest lose or break even. The paper runner inherits the assumption (`order_latency_ms: 55`), so its +9.9c is
+not independent evidence. The exit and no-filter candidates rest on the same fills: no validation look is spent on
+them. The real test keeps running to about 40 orders for the latency distribution (loss stop $15), then stops.
+
+**Open for the simulator**: resting-order latency must depend on the state of the market (seconds after a shock).
+Until it does, every result that needs a resting order to arrive within a second of a move is suspect; calm-time
+quoting results (mm-*, endgame, underdog, fv-maker) are not affected by this.
