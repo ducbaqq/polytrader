@@ -311,6 +311,10 @@ class Core:
         self.R = int(cfg.fill_report_latency_ms)
         self.lat, self.jitter = int(cfg.order_latency_ms), int(cfg.latency_jitter_ms)
         self.rng = np.random.default_rng([int(cfg.seed), zlib.crc32(",".join(self.coins).encode())])
+        self.lat_measured = cfg.latency_model == "measured"
+        self.lat_samples = {"post": np.sort(np.asarray(cfg.latency_post_samples_ms, dtype=np.int64)),
+                            "cancel": np.sort(np.asarray(cfg.latency_cancel_samples_ms, dtype=np.int64))}
+        self.lat_shock, self.lat_q = float(cfg.latency_shock_bp) / 1e4, cfg.latency_quantile
         self.exc = ExchangeConfig(cancel_model=cfg.cancel_model, impact_reset_ms=cfg.impact_reset_ms)
         self.pf = Portfolio(budgets, redeem_delay_ms=cfg.redeem_delay_s * 1000)
         self.ctx = SimCtx(self)
@@ -409,9 +413,29 @@ class Core:
             self.next_ex = n
 
     # ------------------------------------------------------------------------------- orders
-    def _arrival(self) -> int:
+    def _shocked(self, now: int) -> bool:
+        """Binance (BTC if loaded, else the first coin) moved at least `latency_shock_bp` over the last 1, 2 or 5 s."""
+        if self.lat_shock <= 0:
+            return True
+        sym = "BTCUSDT" if "BTCUSDT" in self.syms else self.syms[0]
+        a = self._bn_mid(sym, now)
+        if a is None:
+            return False
+        for back in (1000, 2000, 5000):
+            b = self._bn_mid(sym, now - back)
+            if b and abs(a / b - 1) >= self.lat_shock:
+                return True
+        return False
+
+    def _arrival(self, what: str = "post") -> int:
+        now = self.ctx.now
+        if self.lat_measured and self._shocked(now):
+            xs = self.lat_samples[what]
+            if self.lat_q is not None:
+                return now + int(xs[min(len(xs) - 1, int(self.lat_q * len(xs)))])
+            return now + int(xs[int(self.rng.integers(0, len(xs)))])
         j = int(self.rng.integers(0, self.jitter + 1)) if self.jitter > 0 else 0
-        return self.ctx.now + self.lat + j
+        return now + self.lat + j
 
     def submit(self, slug: str, token: str, side: str, px: int, size: float, kind: str, post_only: bool) -> int:
         if token not in ("Up", "Down") or side not in ("BUY", "SELL"):
@@ -458,7 +482,7 @@ class Core:
             return
         self.cancel_sent.add(oid)
         # a cancel never reaches the exchange before its own order (jitter could reorder them)
-        m.ex.request_cancel(oid, max(self._arrival(), o.arrival_ms))
+        m.ex.request_cancel(oid, max(self._arrival("cancel"), o.arrival_ms))
         self._mark_live(m)
 
     def set_timer(self, name: str, ms: int) -> None:

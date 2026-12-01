@@ -54,7 +54,7 @@ class FinalRefused(Exception):
 
 # Simulator, capital and pass-criterion settings a `--final` run must leave at their defaults: changing any of
 # them could loosen the evaluation. Strategy params, coins, timeframes, tags and seed are free.
-FINAL_FIXED_FIELDS = ("order_latency_ms", "latency_jitter_ms", "fill_report_latency_ms", "cancel_model",
+FINAL_FIXED_FIELDS = ("order_latency_ms", "latency_jitter_ms", "latency_post_samples_ms", "latency_cancel_samples_ms", "fill_report_latency_ms", "cancel_model",
                       "impact_reset_ms", "capital", "capital_mode", "redeem_delay_s", "max_gap_ms_pm", "max_gap_ms_bn",
                       "bn_step_ms", "min_usd_per_day", "taker_delay_ms", "taker_delay_markets")
 
