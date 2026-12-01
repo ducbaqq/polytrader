@@ -78,6 +78,7 @@ class Mirror:
         self.markets: dict[str, dict] = {}  # slug -> {up, down, condition_id, asset_type, end}
         self.cash: float | None = None
         self.err_streak = 0
+        self.resting = 0.0  # dollars in --maker orders now resting (counted against --max-tied)
         self.warm_ms: list[int] = []
         self.tasks: set[asyncio.Task] = set()
         self.orders_log = open(self.dir / "orders.jsonl", "a", buffering=1)
@@ -204,7 +205,7 @@ class Mirror:
             return f"stale ({age} ms)"
         if shares * px < MIN_NOTIONAL:
             return "under $1"
-        if self.open_cost() + shares * px > self.a.max_tied:
+        if self.open_cost() + self.resting + shares * px > self.a.max_tied:
             return "max tied"
         if st["orders_today"] >= self.a.max_orders:
             return "daily order cap"
@@ -213,7 +214,105 @@ class Mirror:
             return "market ending"
         return None
 
+    async def on_paper_maker(self, o: dict) -> None:
+        """--maker: copy a simulated post-only BUY as a real post-only BUY of --shares at the same price, cancel it
+        --ttl-ms after sending (the paper strategy's own lifetime), then read how much of it was matched."""
+        if o.get("event") != "placed" or not o.get("post_only") or o.get("side") != "BUY":
+            return
+        t_seen = now_ms()
+        age = t_seen - int(o["wall_ms"])
+        px, shares = float(o["px"]), float(self.a.shares)
+        day = time.strftime("%F", time.gmtime())
+        if self.state["orders_day"] != day:
+            self.state["orders_day"], self.state["orders_today"] = day, 0
+        rec = {"paper": {k: o.get(k) for k in ("order_id", "budget", "slug", "token", "px", "size", "ms", "wall_ms")},
+               "seen_ms": t_seen, "age_ms": age, "shares": shares, "maker": True}
+        why = self.skip_reason(o, age, shares, px)
+        if why is None:
+            try:
+                mk = self.markets.get(o["slug"]) or await self.market(o["slug"])
+            except Exception as e:  # noqa: BLE001
+                mk, why = None, f"market lookup failed: {type(e).__name__}"
+            if mk is None and why is None:
+                why = "unknown market"
+        if why is not None:
+            rec["skipped"] = why
+            self.state["totals"]["skipped"] += 1
+            self.orders_log.write(json.dumps(rec) + "\n")
+            return
+        asset = mk["up"] if o["token"] == "Up" else mk["down"]
+        self.state["orders_today"] += 1
+        self.state["totals"]["sent"] += 1
+        rec["send_ms"] = now_ms()
+        if self.a.dry_run:
+            rec["dry_run"] = True
+            self.orders_log.write(json.dumps(rec) + "\n")
+            return
+        oid, got = None, 0.0
+        self.resting += shares * px
+        try:
+            try:
+                r = await self.client.place_limit_order(asset_id=asset, price=str(px), size=str(shares), side="BUY",
+                                                        post_only=True)
+                rec["resp_ms"] = now_ms()
+                rec["resp_type"] = type(r).__name__
+                rec["message"] = self.scrub(getattr(r, "message", "") or getattr(r, "error", "") or "", 200)
+                if type(r).__name__ == "AcceptedOrder":
+                    oid = str(getattr(r, "order_id", "") or getattr(r, "id", "") or "")
+                    rec["order_id"] = oid[:18]
+                self.err_streak = 0
+            except Exception as e:  # noqa: BLE001
+                rec["resp_ms"] = now_ms()
+                rec["error"] = f"{type(e).__name__}: {self.scrub(e, 240)}"
+                if "crosses book" in rec["error"].lower():
+                    rec["crossed"] = True  # the ask came down to our price before the order arrived: a measurement
+                    self.err_streak = 0
+                else:
+                    self.state["totals"]["errors"] += 1
+                    self.err_streak += 1
+                    if self.err_streak >= self.a.max_errors:
+                        self.halt(f"{self.err_streak} order errors in a row, last: {rec['error'][:160]}")
+            if oid:
+                await asyncio.sleep(max(0.0, (rec["send_ms"] + getattr(self.a, "ttl_ms", 2000) - now_ms()) / 1000))
+                rec["cancel_ms"] = now_ms()
+                cancelled = False
+                for attempt in range(4):  # an order left resting is the one thing this mode must never do
+                    try:
+                        await self.client.cancel_order(order_id=oid)
+                        cancelled = True
+                        break
+                    except Exception as e:  # noqa: BLE001
+                        rec["cancel_error"] = f"{type(e).__name__}: {self.scrub(e, 160)}"
+                        if any(x in rec["cancel_error"].lower() for x in ("not found", "already", "matched", "canceled")):
+                            cancelled = True  # nothing left to cancel (fully filled)
+                            break
+                        await asyncio.sleep(0.25 * (attempt + 1))
+                rec["cancel_done_ms"] = now_ms()
+                try:
+                    st = await self.client.get_order(order_id=oid)
+                    got = float(getattr(st, "size_matched", 0) or 0)
+                    rec["status"] = str(getattr(st, "status", ""))
+                except Exception as e:  # noqa: BLE001
+                    rec["status_error"] = f"{type(e).__name__}: {self.scrub(e, 160)}"
+                    got = shares if not cancelled else 0.0  # unknown: assume the worst for the loss stop
+                if not cancelled:
+                    self.halt(f"could not cancel order {oid[:18]} in {o['slug']} (resting BUY {shares} at {px})")
+        finally:
+            self.resting -= shares * px
+        rec.update(got_shares=got, usd=got * px, fill_px=px if got else None)
+        if got > 0:
+            self.state["totals"]["filled"] += 1
+            p = self.state["positions"].setdefault(o["slug"], {"cost": 0.0, "Up": 0.0, "Down": 0.0, "tries": 0})
+            p["cost"] += got * px
+            p[o["token"]] += got
+        else:
+            self.state["totals"]["unfilled"] += 1
+        self.orders_log.write(json.dumps(rec) + "\n")
+        self.save()
+
     async def on_paper_order(self, o: dict) -> None:
+        if getattr(self.a, "maker", False):
+            return await self.on_paper_maker(o)
         if o.get("event") != "placed" or o.get("kind") != "take" or o.get("side") != "BUY":
             return
         t_seen = now_ms()
@@ -411,6 +510,10 @@ def main() -> int:
     ap.add_argument("--coins", nargs="+", default=["btc", "eth"])
     ap.add_argument("--timeframes", nargs="+", default=["5m", "15m"])
     ap.add_argument("--dry-run", action="store_true", help="log what would be sent; place nothing")
+    ap.add_argument("--maker", action="store_true",
+                    help="copy the paper run's post-only BUYs as real post-only BUYs (cancelled after --ttl-ms) "
+                         "instead of its taker orders")
+    ap.add_argument("--ttl-ms", type=int, default=2000, help="--maker: cancel the resting order this long after sending")
     ap.add_argument("--reset-halt", action="store_true", help="clear a halt (after you fixed its cause) and exit")
     a = ap.parse_args()
     m = Mirror(a, load_env())

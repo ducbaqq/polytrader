@@ -30,3 +30,41 @@ the mid and the cutoff (score 0.25 x size per side, capital about $1 per share o
 - Repeat the snapshot every 10 minutes for 24 h (competition and mid stability over a day).
 - The decisive test is real and cheap: minimum-size two-sided quotes in one or two uncontested markets for 24 h,
   then read the reward actually paid. Needs the user's OK (real orders, about $20-40).
+
+## Real test, first result (2026-11-30 18:17 to 2026-12-01 05:39 UTC)
+`scripts/live/reward_quote.py`, market `will-hyperliquid-hip-3-open-interest-hit-5b-in-2026` ($5 a day, band +-4.5c,
+minimum 20 shares): 20 shares bid on each outcome about half the band from the mid, about $19 resting, 11.4 h.
+Both orders reported `scoring: True` throughout. **No fills.** Cash unchanged ($32.87).
+
+| UTC day | hours quoted | earnings shown by the API | per 24 h | share of the pool | per dollar resting |
+|---|---|---|---|---|---|
+| 2026-11-30 | 5.7 | $0.077 | $0.32 | 6.5% | 1.7% a day |
+| 2026-12-01 | 5.7 | $0.034 | $0.14 | 2.9% | 0.8% a day |
+
+- **Nothing was actually paid**: both days are under the $1 daily minimum, and the cash balance did not change.
+- The market was empty inside the band before we arrived (snapshot score 0) and **empty again within an hour of our
+  quote stopping**. While we quoted, another quoter sat just inside us with 5-40 times our score (bid side score about
+  200 against our 5). It quotes only when someone else does. "Uncontested" in a snapshot means "nobody is being
+  rewarded right now", not "the reward is free".
+- With that competitor counted, the snapshot model predicted $0.17-0.33 a day for us; the API showed $0.14-0.32. The
+  model is right once competition is included, and the paper figure of $150 a day on $1,000 (15% a day) was the
+  uncontested fantasy. The measured figure is about **1% a day** on the money resting, before any fill.
+- The quote stopped itself at 05:39 on five rejected orders: after a jump in the others' midpoint its new Yes bid
+  would have crossed its own No bid. Fixed (a bid never crosses our own order on the other outcome), resumed 08:17 for
+  the remaining 12.6 h of the approved 24 h.
+
+## 24 h of snapshots (119 snapshots, every ~7 min, 2026-11-30 17:59 to 2026-12-01 08:13 UTC)
+- Of 332 markets with no qualifying quote in the first snapshot, 253 never had one; the median such market is
+  unquoted in 100% of later snapshots. They stay empty until someone shows up (see above).
+- Mid moves over the 14 h: median 8% of the band; 17% of markets moved more than half the band, 8% more than the whole
+  band (a resting bid at half the band would have been filled or left behind).
+- Markets that already have competing quotes in at least 90% of snapshots (the competition is in the number): at
+  minimum size on both sides, pessimistic scoring, all 1,100 together pay about $65 a day on $54,800 (0.12% a day).
+  The best 10 pay 0.6-1.7% a day on $20-30 each, that is $0.15-0.60 a day per market; one market shows more than $1.
+- So a realistic book is a few dozen thin markets at about 1% a day: of the order of $5-10 a day on $1,000, each
+  position in a market nobody trades that resolves in months, and under $1 a day in total nothing is paid at all.
+
+## Verdict so far
+Real but small, and it does not scale: the reward per market is a few dollars and a reactive competitor takes most of
+it. Not worth more engineering unless a larger test (about $150 over five or six markets, enough to clear the $1
+minimum and to see fills) shows the 1% a day survives fills. That needs new money and the user's OK.

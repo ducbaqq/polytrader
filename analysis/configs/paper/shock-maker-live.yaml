@@ -1,0 +1,24 @@
+# allow-sealed: live mirror of the frozen shock-maker rule (real 5-share post-only orders copy this run; the rule is not tuned on what it shows)
+# The paper run that scripts/live/mirror.py --maker follows: the frozen shock-maker rule (k=4, margin 3c, beta signal,
+# post-only bid cancelled after 2 s) on BTC 5m/15m only (the edge is in BTC; ETH added nothing), with the strategy clock
+# 150 ms behind wall time (the default 11 s is useless for a real order) and its orders published to live_orders.jsonl.
+# A short hold-back means more late Polymarket rows, so more voided markets in THIS run's own accounting; its job is to
+# decide and to give the simulated fill for each real order.
+# Do not edit the params while the live test runs. docs/strategies/shock-maker.md, scripts/live/README.md
+strategy: shock-maker
+params:
+  k: 4.0
+  margin: 0.03
+  signal: beta
+  trade_coins: [btc]
+  timeframes: [5m, 15m]
+  size: 10
+  ttl_ms: 2000
+coins: [btc]
+timeframes: [5m, 15m]
+capital_mode: global
+order_latency_ms: 55
+paper:
+  hold_back_ms: 100
+  skew_ms: 50
+  publish_orders: true

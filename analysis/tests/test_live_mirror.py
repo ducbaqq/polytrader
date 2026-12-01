@@ -190,3 +190,78 @@ def test_loss_limit_halts(tmp_path, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(m.sweeper())
     assert m.state["halted"] and "loss limit" in m.state["halted"]["why"]
+
+
+# ------------------------------------------------------------------------------------------ --maker
+class MakerClient(FakeClient):
+    """Resting orders: `matched` shares of each accepted order are filled before the cancel."""
+
+    def __init__(self, matched=0.0, reject=None, cancel_fails=0):
+        super().__init__()
+        self.matched, self.reject, self.cancel_fails = matched, reject, cancel_fails
+        self.limits, self.cancels = [], []
+
+    async def place_limit_order(self, *, asset_id, price, size, side, post_only):
+        self.limits.append((asset_id, float(price), float(size), side, post_only))
+        if self.reject:
+            raise RuntimeError(self.reject)
+        return type("AcceptedOrder", (), {"order_id": "0xord", "message": ""})()
+
+    async def cancel_order(self, *, order_id):
+        self.cancels.append(order_id)
+        if self.cancel_fails > 0:
+            self.cancel_fails -= 1
+            raise RuntimeError("503 service unavailable")
+        return SimpleNamespace()
+
+    async def get_order(self, *, order_id):
+        return SimpleNamespace(size_matched=str(self.matched), status="CANCELED")
+
+
+def maker(tmp_path, monkeypatch, client, **kw):
+    m = make(tmp_path, monkeypatch, maker=True, ttl_ms=2000, **kw)
+    m.client = client
+    slug = slug_at(300)
+    m.markets[slug] = {"up": "UP", "down": "DOWN", "condition_id": "0xc", "asset_type": "CONDITIONAL", "end": 0}
+    return m, slug
+
+
+def test_maker_posts_cancels_and_books_the_matched_shares(tmp_path, monkeypatch):
+    m, slug = maker(tmp_path, monkeypatch, MakerClient(matched=3.0))
+    asyncio.run(m.on_paper_order(order(slug, token="Down", px=0.42, kind="limit", post_only=True)))
+    assert m.client.limits == [("DOWN", 0.42, 5.0, "BUY", True)] and m.client.cancels == ["0xord"]
+    rec = log(m)[0]
+    assert rec["maker"] and rec["got_shares"] == 3.0 and rec["fill_px"] == 0.42
+    p = m.state["positions"][slug]
+    assert p["Down"] == 3.0 and p["cost"] == pytest.approx(1.26) and m.resting == 0.0
+    assert m.state["totals"]["filled"] == 1 and not m.state["halted"]
+
+
+def test_maker_ignores_taker_orders_and_counts_unfilled(tmp_path, monkeypatch):
+    m, slug = maker(tmp_path, monkeypatch, MakerClient(matched=0.0))
+    asyncio.run(m.on_paper_order(order(slug)))  # a taker order: not this mode's business
+    assert m.client.limits == []
+    asyncio.run(m.on_paper_order(order(slug, kind="limit", post_only=True)))
+    assert m.state["totals"]["unfilled"] == 1 and slug not in m.state["positions"]
+
+
+def test_maker_crossing_rejection_is_a_measurement_not_an_error(tmp_path, monkeypatch):
+    m, slug = maker(tmp_path, monkeypatch, MakerClient(reject="invalid post-only order: order crosses book"))
+    for _ in range(5):
+        asyncio.run(m.on_paper_order(order(slug, kind="limit", post_only=True)))
+    assert not m.state["halted"] and m.state["totals"]["errors"] == 0 and log(m)[0]["crossed"]
+
+
+def test_maker_halts_when_the_cancel_never_succeeds(tmp_path, monkeypatch):
+    m, slug = maker(tmp_path, monkeypatch, MakerClient(matched=0.0, cancel_fails=99))
+    asyncio.run(m.on_paper_order(order(slug, kind="limit", post_only=True)))
+    assert len(m.client.cancels) == 4 and m.state["halted"] and "could not cancel" in m.state["halted"]["why"]
+    asyncio.run(m.on_paper_order(order(slug, kind="limit", post_only=True)))
+    assert len(m.client.limits) == 1  # halted: nothing more is sent
+
+
+def test_maker_counts_resting_orders_against_max_tied(tmp_path, monkeypatch):
+    m, slug = maker(tmp_path, monkeypatch, MakerClient(), max_tied=4.0)
+    m.resting = 2.0
+    asyncio.run(m.on_paper_order(order(slug, kind="limit", post_only=True, px=0.6)))  # 2.0 + 3.0 > 4.0
+    assert m.client.limits == [] and log(m)[0]["skipped"] == "max tied"
