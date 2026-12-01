@@ -222,3 +222,13 @@ them. The real test keeps running to about 40 orders for the latency distributio
 **Open for the simulator**: resting-order latency must depend on the state of the market (seconds after a shock).
 Until it does, every result that needs a resting order to arrive within a second of a move is suspect; calm-time
 quoting results (mm-*, endgame, underdog, fv-maker) are not affected by this.
+
+**Real test closed (2026-12-01 08:58-10:54 UTC)**: 41 real orders, **1 fill**, +$1.60 (the one fill won), 10 orders
+skipped as under $1, 1 rejected as crossing, no errors, nothing left open. Polymarket's answer to the post-only order:
+p10 160 ms, p25 449 ms, **median 729 ms**, p75 2.2 s, p90 3.4 s, max 5.2 s (4 under 150 ms, 19 between 0.15 and 1 s,
+10 between 1 and 3 s, 8 over 3 s); all `live` at acceptance. The paper run filled 8 of the same 41 orders. The single
+real fill is the only one of those 8 whose real order was acknowledged (544 ms) before the paper fill's trade
+(945 ms after placing); in the other 7 the acknowledgement (1.0-4.2 s) came after it (0.3-1.4 s). The simulator's
+fills are right about which trades happen and wrong about our order being there in time. Mirror stopped; the paper
+timers `shock-maker` and `shock-maker-live` are disabled. Status: **abandoned on the current engine**; re-test on NEX.
+Order log: `data/live_test.noindex/shock_maker_live_orders.jsonl` (local).
