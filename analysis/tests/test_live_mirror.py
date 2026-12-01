@@ -201,8 +201,11 @@ class MakerClient(FakeClient):
         self.matched, self.reject, self.cancel_fails = matched, reject, cancel_fails
         self.limits, self.cancels = [], []
 
-    async def place_limit_order(self, *, asset_id, price, size, side, post_only):
-        self.limits.append((asset_id, float(price), float(size), side, post_only))
+    async def create_limit_order(self, *, asset_id, price, size, side, post_only):
+        return (asset_id, float(price), float(size), side, post_only)
+
+    async def post_order(self, signed):
+        self.limits.append(signed)
         if self.reject:
             raise RuntimeError(self.reject)
         return type("AcceptedOrder", (), {"order_id": "0xord", "message": ""})()

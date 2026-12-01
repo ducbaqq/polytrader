@@ -177,6 +177,18 @@ class Mirror:
                                 await self.market(slug)
                             except Exception as e:  # noqa: BLE001 - not listed yet: the next pass retries
                                 self.say(f"prefetch {slug}: {type(e).__name__}: {self.scrub(e, 120)}")
+            if getattr(self.a, "maker", False) and not self.a.dry_run:
+                # the SDK reads a token's settings over HTTP before its first order and keeps them 10 minutes: load
+                # them ahead of time (signing a throwaway order locally; nothing is posted)
+                for slug, mk in list(self.markets.items()):
+                    if mk["end"] > t and t - mk.get("warmed", 0) > 420:
+                        try:
+                            for tok in (mk["up"], mk["down"]):
+                                await self.client.create_limit_order(asset_id=tok, price="0.5", size="5", side="BUY",
+                                                                     post_only=True)
+                            mk["warmed"] = t
+                        except Exception as e:  # noqa: BLE001 - the order itself will load them if this failed
+                            self.say(f"pre-load {slug}: {type(e).__name__}: {self.scrub(e, 120)}")
             for slug in [s for s, m in self.markets.items() if m["end"] < t - 3600 and s not in self.state["positions"]]:
                 del self.markets[slug]
             await asyncio.sleep(20)
@@ -252,8 +264,12 @@ class Mirror:
         self.resting += shares * px
         try:
             try:
-                r = await self.client.place_limit_order(asset_id=asset, price=str(px), size=str(shares), side="BUY",
-                                                        post_only=True)
+                # sign first (uses the SDK's per-token settings, pre-loaded by `prefetch`), then post: the two times
+                # are logged apart, so a slow answer can be told from a slow lookup on our side
+                signed = await self.client.create_limit_order(asset_id=asset, price=str(px), size=str(shares),
+                                                              side="BUY", post_only=True)
+                rec["signed_ms"] = now_ms()
+                r = await self.client.post_order(signed)
                 rec["resp_ms"] = now_ms()
                 rec["resp_type"] = type(r).__name__
                 rec["message"] = self.scrub(getattr(r, "message", "") or getattr(r, "error", "") or "", 200)
