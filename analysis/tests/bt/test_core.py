@@ -567,3 +567,46 @@ def test_finish_with_defer_settle_needs_finish_unresolved():
     r = _core()  # replay mode: no such requirement
     r.start(T0 - HOUR)
     r.finish(T0)
+
+
+def _lat_core(**kw):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from polydata.bt.config import RunConfig
+    from polydata.bt.core import Core
+
+    cfg = RunConfig(strategy="x", order_latency_ms=55, **kw)
+    mids = {0: 100.0, -1000: 100.0, -2000: 100.0, -5000: 100.0}
+    c = SimpleNamespace(ctx=SimpleNamespace(now=0), lat=55, jitter=0, rng=np.random.default_rng(1),
+                        lat_measured=cfg.latency_model == "measured", lat_q=cfg.latency_quantile,
+                        lat_shock=cfg.latency_shock_bp / 1e4, syms=["BTCUSDT"],
+                        lat_samples={"post": np.sort(np.array(cfg.latency_post_samples_ms)),
+                                     "cancel": np.sort(np.array(cfg.latency_cancel_samples_ms))})
+    c._bn_mid = lambda sym, t: mids.get(t)
+    c._shocked = lambda now: Core._shocked(c, now)
+    return c, mids, Core
+
+
+def test_measured_latency():
+    c, mids, Core = _lat_core()
+    assert Core._arrival(c) == 55 and Core._arrival(c, "cancel") == 55  # fixed: unchanged
+    c, mids, Core = _lat_core(latency_model="measured", latency_quantile=0.5)
+    assert Core._arrival(c) == 747 and Core._arrival(c, "cancel") == 268  # medians of the real orders and cancels
+    c, mids, Core = _lat_core(latency_model="measured", latency_quantile=0.5, latency_shock_bp=5)
+    assert Core._arrival(c) == 55  # calm: Binance has not moved
+    mids[-2000] = 100.06  # 6 bp over 2 s
+    assert Core._arrival(c) == 747
+    c, mids, Core = _lat_core(latency_model="measured")
+    draws = {Core._arrival(c) for _ in range(200)}
+    assert len(draws) > 20 and draws <= set(c.lat_samples["post"].tolist())
+
+
+def test_latency_model_validated():
+    from polydata.bt.config import RunConfig
+
+    with pytest.raises(ValueError):
+        RunConfig(strategy="x", latency_model="fast")
+    with pytest.raises(ValueError):
+        RunConfig(strategy="x", latency_quantile=2)

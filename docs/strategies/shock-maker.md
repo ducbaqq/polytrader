@@ -232,3 +232,25 @@ real fill is the only one of those 8 whose real order was acknowledged (544 ms) 
 fills are right about which trades happen and wrong about our order being there in time. Mirror stopped; the paper
 timers `shock-maker` and `shock-maker-live` are disabled. Status: **abandoned on the current engine**; re-test on NEX.
 Order log: `data/live_test.noindex/shock_maker_live_orders.jsonl` (local).
+
+**Measured-latency re-run (2026-12-01, `latency_model: measured`, BTC, train 11-24/11-27/11-30, 1665 orders each;
+10 variants of the latency setting, rule frozen)**: each order's delay drawn from the 41 real acknowledgement times,
+each cancel's from the 40 real cancel times (docs/BACKTESTER.md "Measured latency"). Against 106 buys and +$55 at
+55 ms:
+
+| Delay | Fills | P&L, 3 days |
+|---|---|---|
+| random draw, seeds 0-4 | 32 / 46 / 34 / 33 / 31 | +$14.4 / +$14.3 / -$2.5 / -$12.9 / -$19.1 (mean -$1.2) |
+| every order at p10 (140 ms) | 77 | +$21.2 |
+| p25 (300 ms) | 44 | -$19.7 |
+| p50 (747 ms) | 28 | -$5.4 |
+| p75 (2176 ms) | 17 | -$32.0 |
+| p90 (3407 ms) | 7 | +$10.5 |
+
+No edge at the real delays: the mean over seeds is zero and the sign flips between seeds and between quantiles.
+Even 300 ms loses. The model is still kind: it keeps a third of the 55 ms fills, the real test kept 1 of 8.
+What caused the delay (from the 41 orders' own timings): paper decision to mirror 172 ms (150 ms of it the paper
+clock's hold-back), signing 11 ms, send to acknowledgement median 747 ms; at most two orders in flight (7 of 41 had
+another one open), 41 orders in two hours, no rate-limit or error responses. So the engine, not our burst or signing.
+**Verdict unchanged: abandoned on the current engine.** Only a path that lands under ~150 ms after a shock would bring
+it back, and that is the engine's queue, not ours; re-test on NEX.

@@ -119,3 +119,22 @@ Run `2026-11-30T1211-783e7e`, all coins 15m: **+$21.19/day**, 142 fills, 8,473 o
 +$4.41 at 400 ms. With 11-26 (+$37.53, t 1.09, -$2.52 at 400 ms) that is two small positive validation days, neither significant, and the
 5m version of the same idea failed on this day. Status stays **testing**: keep in the validation queue (next 12-02, 12-05); at 10 shares
 it is $20-40/day on 8 coins, so it needs size headroom as well as two more positive days to matter.
+
+## Measured-latency stress test (2026-12-02, frozen `configs/validation/endgame-maker-15m.yaml`, train 11-24/11-27/11-30)
+Four runs, all coins 15m, 1,936 markets (221 voided), rule unchanged. `latency_model: measured` gives every order one
+of the 41 real post-shock acknowledgement delays and every cancel one of the 40 real cancel delays
+(docs/BACKTESTER.md "Measured latency"). These orders are not sent after shocks, so this is a stress test, not a
+calibrated delay for the last minutes of a window (not measured yet).
+
+| Delay | Orders | Fills | P&L, 3 days |
+|---|---|---|---|
+| 200 ms fixed (the config's own) | 32,776 | 370 | -$2.96 |
+| random real delay | 21,015 | 292 | -$47.04 |
+| every order at the median (747 ms post, 268 ms cancel) | 29,255 | 259 | +$9.41 |
+| every order at p90 (3.4 s post, 2.7 s cancel) | 17,000 | 109 | -$10.88 |
+
+- Flat before any stress: -$3 over three train days at its own setting (11-30 is new; the two validation days were
+  +$38 and +$21). Five days in all now give a small positive total with nothing significant.
+- No edge under real delays: -$47 with random delays, and the sign flips across settings.
+- **Verdict: failing.** No further validation look is spent on it (12-02 unused). It would need the real delay of a
+  resting order in the last minutes of a window to be measured, and to be far better than after shocks, to reopen.

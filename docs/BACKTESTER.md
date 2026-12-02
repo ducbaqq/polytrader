@@ -23,7 +23,7 @@ uv run polydata bt runs                        # all runs; filter: --strategy --
 |---|---|
 | `bt run CONFIG.yaml [--days A B..C] [--coins ...] [--set k=v ...] [--latency-sweep] [--final]` | Replay one strategy. `--days` takes ISO dates and `A..B` ranges; a sealed day (or `day_kinds` with `sealed`) without `--final` is an error ("sealed days need --final"). `--set params.x=1` sets a strategy param; `x=1` works only if `x` is a `RunConfig` field or one of the strategy's `default_params` (anything else is an error, so a typo cannot become a silent param). `--latency-sweep` also runs at 100/200/400 ms. |
 | `bt sweep CONFIG.yaml --grid PARAM=V1,V2 [--grid ...] [--jobs N]` | One run per grid point, all tagged `sweep:<id>`. Ranked by $/day on the evaluation (validation) days when the runs have them, else on all days. |
-| `bt validate [--days ...]` | Validation suite (see below). Exit code 1 on failure. |
+| `bt validate [--days ...]` | Validation suite (see below). Exit code 1 on failure. Pass one day (`--days 2026-11-24`, about 14 min): with three full days the `fill_support` check needs more than 120 GB of temporary disk and dies with "No space left on device" (2026-12-02). |
 | `bt runs [filters]` | List runs from `data/runs/index.parquet`. |
 | `bt screen NAME [--latency-ms 300\|1000] [--exit hold\|bid] [--size N] [--coins ...] [--timeframes ...]` | Run a screen. |
 | `bt push` / `bt pull` | Sync `data/runs/` with the bucket (same credentials as `polydata sync`) and rebuild the index. |
@@ -139,6 +139,9 @@ new parameters is a new version.
 | `day_kinds` | `[train, validation]` | `train` / `validation` / `sealed`. Sealed needs `--final` |
 | `order_latency_ms` | 200 | Order and cancel arrival delay |
 | `latency_jitter_ms` | 0 | Adds U(0, jitter), seeded |
+| `latency_model` | `fixed` | `fixed`, or `measured`: real delays after a Binance move (see "Measured latency") |
+| `latency_shock_bp` | 0 | `measured` only: draw a real delay when Binance moved this many bp in the last 1, 2 or 5 s; 0 means every order |
+| `latency_quantile` | `null` | `measured` only: use this quantile of the real delays instead of a random draw |
 | `fill_report_latency_ms` | 126 | Exchange event to the strategy's `on_order` |
 | `cancel_model` | `behind` | `behind` (others' cancels are behind us, pessimistic) or `proportional` |
 | `impact_reset_ms` | 5000 | How long liquidity we took stays removed from a level |
@@ -396,3 +399,27 @@ The paper runner reuses this engine: `run_session` replays a paper session (reco
 - **Merging and redemption are assumed instant and free** (merging is a relayer operation; to be confirmed).
 - **Python speed.** The target is about 10 minutes per day of data for BTC+ETH 5m/15m with one strategy; all
   coins and 1h markets take longer, which is why sweeps should be screened or run on few days first.
+
+## Measured latency
+
+`order_latency_ms` is one number, measured in calm moments (55 ms for a post-only order from Amsterdam). After a BTC
+shock Polymarket's engine falls behind: the 41 real post-only orders of the shock-maker test (2026-12-01) were
+acknowledged 75 ms to 5.2 s after sending (median 0.75 s, p75 2.2 s, p90 3.4 s), and their cancels 2 s later took
+30 ms to 3.5 s (median 0.27 s). Our own side was not the cause: signing took 11 ms, at most two orders were in flight
+and nothing was rate-limited. A strategy that only acts after shocks always pays the shock delay, so a calm number
+flatters it (shock-maker: +$55 at 55 ms, about zero or negative at the real delays).
+
+`latency_model: measured` draws each order's delay from those 41 values and each cancel's from the 40 cancel values
+(seeded), whenever Binance has just moved (`latency_shock_bp`; 0 = always). In calm moments it stays
+`order_latency_ms`. Rules:
+
+- **A strategy that reacts to a price move, or quotes in the busy seconds around one, is run with `measured` before
+  it is believed.** Report it at `latency_quantile` 0.5, 0.75 and 0.9 too; positive only at the median is a fail.
+- The delay is send to HTTP acknowledgement, an upper bound of send to live in the book (the user WebSocket would
+  give the exact time; not recorded yet). Queue position already starts at the arrival time, so trades between send
+  and arrival are never ours.
+- Draws are independent per order. Real delays are longer in bigger shocks, which are also the ones that fill, so
+  the model is still slightly kind. Check against the real test: of the 8 orders the 55 ms run filled, 1 really did.
+- The values belong to one engine regime (the CLOB before NEX). Refit from new real orders after an engine change;
+  never mix regimes. The taker hold is separate: `taker_delay_ms` (use the shock-time hold, 1000 to 2300).
+- 41 orders is a small sample from one day, BTC 5m/15m only.
