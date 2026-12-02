@@ -254,3 +254,9 @@ clock's hold-back), signing 11 ms, send to acknowledgement median 747 ms; at mos
 another one open), 41 orders in two hours, no rate-limit or error responses. So the engine, not our burst or signing.
 **Verdict unchanged: abandoned on the current engine.** Only a path that lands under ~150 ms after a shock would bring
 it back, and that is the engine's queue, not ours; re-test on NEX.
+
+**NEX sandbox (2026-12-02)**: access granted; 200 post-only orders from the Amsterdam droplet were accepted in
+15.1 ms median (p90 16.5 ms, max 50 ms), cancels 14.5 ms; about 1 ms above the bare network round trip
+(scripts/live/README.md, "NEX sandbox probe"). Calm and on an empty test market only: the sandbox has no crypto
+markets, so the delay after a shock (the number this strategy depends on) cannot be measured until NEX carries real
+traffic. Re-test here when it is live.

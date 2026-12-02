@@ -105,3 +105,23 @@ systemd-run --unit=polytrader-reward-quote --uid=polytrader --working-directory=
   /opt/polytrader/ordertest/.venv/bin/python -u reward_quote.py --slug <market slug> --size 20 --hours 24
 ```
 `--dry-run` logs the quotes it would keep without sending anything.
+
+## NEX sandbox probe (`nex_probe.py`)
+
+Times orders on Polymarket's new exchange (NEX) in its sandbox: test money on Polygon Amoy, internal test markets,
+no real funds. It places a minimum-size post-only bid at one tick, reads it back and cancels it, `--n` times, and with
+`--ws` also times the order events on the user WebSocket. Log: `/opt/polytrader/live/nex-probe/probes.jsonl`.
+
+    sudo -u polytrader /opt/polytrader/ordertest/.venv/bin/python scripts/live/nex_probe.py --n 200 --every 0.2 --ws --market <slug>
+    ... nex_probe.py --list          # sandbox markets accepting orders
+
+Setup (done 2026-12-02 on the paper droplet, whose IP Polymarket allowlisted): the two NEX hostnames mapped in
+`/etc/hosts` to the address from Polymarket's approval email; `NEX_PRIVATE_KEY` (a sandbox-only key), `NEX_CLIENT_ID`
+and `NEX_CLIENT_SECRET` in `/opt/polytrader/.env`; one `approve_erc20` of the sandbox pUSD token for the Amoy exchange
+contract (an order is rejected with "missing approvals: PusdV2Exchange" without it). The public Amoy RPC of the docs
+did not resolve; `polygon-amoy-bor-rpc.publicnode.com` works (`AMOY_RPC_URL` overrides).
+
+First result (2026-12-02, 200 orders, calm, empty book, Amsterdam to London): place 15.1 ms median (p90 16.5, max 50),
+cancel 14.5 ms (p90 15.5, max 125), a plain read 14.5 ms, so the engine adds about 1 ms to the network round trip.
+The user WebSocket shows the order live 14.8 ms after sending. The current exchange from the same host: 55 ms calm,
+750 ms median after a BTC shock. Not measured: NEX under load (the sandbox has no crypto markets and no shocks).
