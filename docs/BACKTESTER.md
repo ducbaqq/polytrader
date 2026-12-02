@@ -23,7 +23,7 @@ uv run polydata bt runs                        # all runs; filter: --strategy --
 |---|---|
 | `bt run CONFIG.yaml [--days A B..C] [--coins ...] [--set k=v ...] [--latency-sweep] [--final]` | Replay one strategy. `--days` takes ISO dates and `A..B` ranges; a sealed day (or `day_kinds` with `sealed`) without `--final` is an error ("sealed days need --final"). `--set params.x=1` sets a strategy param; `x=1` works only if `x` is a `RunConfig` field or one of the strategy's `default_params` (anything else is an error, so a typo cannot become a silent param). `--latency-sweep` also runs at 100/200/400 ms. |
 | `bt sweep CONFIG.yaml --grid PARAM=V1,V2 [--grid ...] [--jobs N]` | One run per grid point, all tagged `sweep:<id>`. Ranked by $/day on the evaluation (validation) days when the runs have them, else on all days. |
-| `bt validate [--days ...]` | Validation suite (see below). Exit code 1 on failure. |
+| `bt validate [--days ...]` | Validation suite (see below). Exit code 1 on failure. Pass one day (`--days 2026-11-24`, about 14 min): with three full days the `fill_support` check needs more than 120 GB of temporary disk and dies with "No space left on device" (2026-12-02). |
 | `bt runs [filters]` | List runs from `data/runs/index.parquet`. |
 | `bt screen NAME [--latency-ms 300\|1000] [--exit hold\|bid] [--size N] [--coins ...] [--timeframes ...]` | Run a screen. |
 | `bt push` / `bt pull` | Sync `data/runs/` with the bucket (same credentials as `polydata sync`) and rebuild the index. |
