@@ -260,3 +260,12 @@ it back, and that is the engine's queue, not ours; re-test on NEX.
 (scripts/live/README.md, "NEX sandbox probe"). Calm and on an empty test market only: the sandbox has no crypto
 markets, so the delay after a shock (the number this strategy depends on) cannot be measured until NEX carries real
 traffic. Re-test here when it is live.
+
+**Recorder location and the 225 ms run (2026-12-07, 1 variant, rule frozen)**: the same recorder build ran in
+Amsterdam beside the Singapore recorder for 10 minutes (docs/RECORDER.md, "Recorder location"). Singapore receives
+Binance 86 ms earlier and Polymarket 117 ms later than Amsterdam, so a backtest on recorder data shows the Binance
+signal 203 ms early against the Polymarket book. An Amsterdam trader with a 15 ms order path (NEX sandbox) therefore
+corresponds to `order_latency_ms` of about 225, not 55. BTC, train 11-24/11-27/11-30, `order_latency_ms=225`:
+1665 orders, 68 fills, **+$2.62** over 3 days (55 ms: +$55; 140 ms: +$21.2; 300 ms: -$19.7). Break-even: the 55 and
+140 ms results were not reachable from Amsterdam on any engine. NEX alone does not bring this strategy back; it
+would need a location nearer both feeds or a trigger that does not depend on being first after a Binance move.
