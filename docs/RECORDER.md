@@ -102,6 +102,25 @@ Unix seconds, e.g. `btc-updown-5m-1795452900` (5m, 15m, 1h, 4h, 1d).
 - Volume: ~10 GB/day compressed at level 9; biggest streams are Binance futures top-of-book,
   Polymarket price changes and Binance futures depth.
 
+### Recorder location (measured 2026-12-07)
+
+The recorder runs in Singapore; orders are sent from Amsterdam. The same recorder build ran in Amsterdam for
+10 minutes (11:20 to 11:30 UTC, both clocks within 0.2 ms of NTP) and rows were matched by their ids:
+
+| Stream | Rows matched | Singapore `recv_ms` minus Amsterdam, ms (p10 / p50 / p90 / p99) |
+|---|---|---|
+| `bn_spot_trade`, `bn_fut_trade` | 68,214 / 47,629 | -90 / -86 / -83 / -27 |
+| `bn_spot_bbo`, `bn_fut_bbo` | 250,425 / 1,035,365 | -90 / -86 / -84 / -48 (futures p90 -78) |
+| `pm_price_change` | 3,087,312 | 112 / 117 / 155 / 600 |
+| `pm_best_bid_ask`, `pm_book`, `pm_trade` | 164,862 / 7,164 / 3,567 | 111 / 117 / 137-213 / 353-944 |
+
+Singapore sees Binance 86 ms earlier (every symbol alike) and Polymarket 117 ms later, with a tail: 1% of
+Polymarket rows are 0.35 to 0.94 s later. Median lag behind the exchange's own timestamp: Binance 35 ms in
+Singapore, 121 ms in Amsterdam; Polymarket 124 ms in Singapore, 7 ms in Amsterdam. Unmatched rows: under 0.02% per
+stream. **A backtest on recorder data shows a Binance move 203 ms earlier against the Polymarket book than a trader
+in Amsterdam sees it**: for strategies that react to Binance, add about 210 ms to `order_latency_ms` (a 15 ms order
+path is about 225). The Polymarket tail cannot be corrected with a constant. Open: record from Amsterdam.
+
 ## Data quality log
 
 Use this when backtesting across these periods. All times UTC.
