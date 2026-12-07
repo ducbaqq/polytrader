@@ -15,7 +15,8 @@ Postgres via `psql`.
     it alerts if this watchdog or the whole droplet goes silent.
 
 Env (from /opt/polytrader/.env): TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DATABASE_URL, DATABASE_CA_CERT,
-optional HEALTHCHECK_URL, RECORDER_DATA_DIR.
+optional HEALTHCHECK_URL, RECORDER_DATA_DIR, WATCHDOG_LABEL (prefix on every message), WATCHDOG_COMMANDS=off
+(do not answer /status: only one host per bot can read the bot's messages).
 
 Usage:
   watchdog.py              run all checks once, send alerts (what the timer does)
@@ -78,6 +79,9 @@ def telegram(method: str, **params) -> dict:
 
 
 def send(text: str) -> None:
+    label = os.environ.get("WATCHDOG_LABEL")  # set on a second recorder, so its messages can be told apart
+    if label:
+        text = f"[{label}] {text}"
     for i in range(0, len(text), 4000):  # Telegram limit is 4096 chars
         telegram("sendMessage", chat_id=os.environ["TELEGRAM_CHAT_ID"], text=text[i:i + 4000],
                  disable_web_page_preview="true")
@@ -343,7 +347,8 @@ def main() -> None:
                     problems[key]["alerted"] = False
                     problems[key]["last_sent"] = 0
     try:
-        handle_commands(state, dry)
+        if os.environ.get("WATCHDOG_COMMANDS", "on") != "off":  # one host per bot may answer /status
+            handle_commands(state, dry)
     except Exception as e:
         print(f"telegram getUpdates failed: {e}", file=sys.stderr)
 

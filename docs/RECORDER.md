@@ -74,6 +74,7 @@ Unix seconds, e.g. `btc-updown-5m-1795452900` (5m, 15m, 1h, 4h, 1d).
   check` confirms the bucket copy is identical.
 - Once a day exports `rec_markets`, `rec_events`, `rec_stats` as CSV to `catalog/YYYY-MM-DD/`.
 - Logs `archive_ok` / `archive_check_failed` / `archive_error` to `rec_events`.
+- `ARCHIVE_PREFIX` (optional, e.g. `ams3/`) puts `raw/` and `catalog/` under that prefix (second recorder).
 - Bucket is private (anonymous access returns 403). Credentials: `SPACES_*` in `/opt/polytrader/.env`.
 
 ## Postgres tables (catalog and health, not tick data)
@@ -119,7 +120,33 @@ Polymarket rows are 0.35 to 0.94 s later. Median lag behind the exchange's own t
 Singapore, 121 ms in Amsterdam; Polymarket 124 ms in Singapore, 7 ms in Amsterdam. Unmatched rows: under 0.02% per
 stream. **A backtest on recorder data shows a Binance move 203 ms earlier against the Polymarket book than a trader
 in Amsterdam sees it**: for strategies that react to Binance, add about 210 ms to `order_latency_ms` (a 15 ms order
-path is about 225). The Polymarket tail cannot be corrected with a constant. Open: record from Amsterdam.
+path is about 225). The Polymarket tail cannot be corrected with a constant.
+
+### Second recorder in Amsterdam (since 2026-12-07 13:31 UTC)
+
+A second droplet (`RECORDER_AMS_HOST` in `.env`, AMS3, same plan as Singapore) runs the same recorder build, copied
+from the Singapore droplet, so the two differ only in location. It is separate from the paper/live droplet on
+purpose: the trader is updated often and must not disturb recording. Differences from Singapore:
+
+- Uploads to the same bucket under `ams3/` (`ARCHIVE_PREFIX=ams3/`): `ams3/raw/...`, `ams3/catalog/...`.
+  `polydata sync` does not read that prefix yet.
+- Its catalog tables live in a Postgres on the droplet itself (`localhost`, TLS with a self-signed certificate at
+  `/opt/polytrader/local-pg.crt`), not in the managed database, so the two recorders' `rec_*` tables stay apart.
+- Its Telegram messages start with `[ams3]` (`WATCHDOG_LABEL`) and it does not answer `/status`
+  (`WATCHDOG_COMMANDS=off`: only one host per bot can read the bot's incoming messages).
+
+First check (13:35 to 13:40 UTC on the first day): row counts match Singapore (`bn_spot_trade` 49,713 against
+49,719; `pm_price_change` 1,802,834 against 1,803,764; `bn_fut_bbo` 304 of 804,738 ids missing). **Open: in a busy
+80 s (13:38:20 to 13:39:40, `bn_fut_bbo` at 3,700 rows/s against 2,200) Binance futures quotes reached Amsterdam
+late: median lag behind the event time 0.4 to 2.0 s, up to 4.1 s, while Singapore stayed at 36 ms** and Polymarket
+rows in Amsterdam stayed at 6 ms (so not the droplet's CPU: one process reads both). Spot trades and quotes lagged
+less (10% of rows over 0.2 s late in that chunk). Whether this is the long Tokyo to Amsterdam path under load or
+start-up noise needs the overlap days; if it repeats in bursts, a trader in Amsterdam sees Binance seconds late
+exactly when prices jump.
+
+Both recorders run side by side until the Amsterdam data is checked against Singapore's; then Singapore is switched
+off. Open before that: `polydata sync` from the `ams3/` prefix, the PolyBolt Chainlink export (it writes to the
+main `raw/`), and which day the backtest data switches location (`order_latency_ms` settings change with it).
 
 ## Data quality log
 

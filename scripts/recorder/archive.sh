@@ -7,12 +7,14 @@
 # 3. Once a day, export the Postgres catalog tables to spaces:<bucket>/catalog/.
 #
 # Env (from /opt/polytrader/.env): SPACES_BUCKET, SPACES_REGION, SPACES_KEY, SPACES_SECRET,
-#   DATABASE_URL, DATABASE_CA_CERT. Optional: RECORDER_DATA_DIR, ARCHIVE_KEEP_DAYS (default 3).
+#   DATABASE_URL, DATABASE_CA_CERT. Optional: RECORDER_DATA_DIR, ARCHIVE_KEEP_DAYS (default 3),
+#   ARCHIVE_PREFIX (e.g. "ams3/": a second recorder uploads to <bucket>/ams3/raw and <bucket>/ams3/catalog).
 set -euo pipefail
 
 DATA_DIR="${RECORDER_DATA_DIR:-/opt/polytrader/data}"
 KEEP_DAYS="${ARCHIVE_KEEP_DAYS:-3}"
-REMOTE="spaces:${SPACES_BUCKET}"
+REMOTE="spaces:${SPACES_BUCKET}/${ARCHIVE_PREFIX:-}"
+REMOTE="${REMOTE%/}"
 
 export RCLONE_CONFIG_SPACES_TYPE=s3
 export RCLONE_CONFIG_SPACES_PROVIDER=DigitalOcean
