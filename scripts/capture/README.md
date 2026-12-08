@@ -21,7 +21,7 @@ The key lives only on the droplet: `/opt/polytrader/kalshi/env` (`KALSHI_KEY_ID=
 the private key file, both mode 600 and owned by `polytrader`. Own Python environment (`websockets`, `cryptography`):
 
 ```
-python3 -m venv /opt/polytrader/kalshi/.venv && /opt/polytrader/kalshi/.venv/bin/pip install websockets cryptography
+cd /opt/polytrader/kalshi && sudo -u polytrader uv venv .venv && sudo -u polytrader uv pip install --python .venv/bin/python websockets cryptography
 cp scripts/capture/systemd/polytrader-kalshi-ws.service /etc/systemd/system/ && systemctl daemon-reload
 systemctl enable --now polytrader-kalshi-ws
 ```
