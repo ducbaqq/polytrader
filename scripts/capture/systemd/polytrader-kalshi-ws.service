@@ -1,0 +1,18 @@
+[Unit]
+Description=Polytrader Kalshi streaming capture (15-minute markets: book changes and trades; subscribes only, no orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=polytrader
+Group=polytrader
+# KALSHI_KEY_ID and KALSHI_PRIVATE_KEY_PATH (mode 600, owner polytrader)
+EnvironmentFile=/opt/polytrader/kalshi/env
+ExecStart=/opt/polytrader/kalshi/.venv/bin/python -u /opt/polytrader/app/scripts/capture/kalshi_ws.py
+Restart=always
+RestartSec=5
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
