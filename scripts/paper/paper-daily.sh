@@ -50,6 +50,15 @@ if [ "$kind" = "sealed" ] && [ -z "$sealed_purpose" ]; then
   exit 0
 fi
 
+# a config with a header line `# pre-run: <script>` (path relative to the repo) is rewritten by that script first:
+# `<script> <config> <generated config>` (e.g. scripts/paper/seed_minutes.py adds the last 24 h of minute closes)
+pre_run=$(sed -n 's/^# pre-run: *//p' "$CONFIG" | head -1)
+if [ -n "$pre_run" ]; then
+  gen="$STATE/gen/$stem.yaml"
+  "$UV" run python "$APP/$pre_run" "$CONFIG" "$gen" || { say "pre-run failed"; write_status "pre-run-failed"; exit 1; }
+  CONFIG="$gen"
+fi
+
 secs=$(( $(date -u -d "$today 23:59:30" +%s) - $(date -u +%s) ))
 if [ "$secs" -lt 120 ]; then
   say "only ${secs}s left today: not running"

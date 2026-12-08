@@ -1,0 +1,8 @@
+# Paper run of hour-reversal as frozen on 2026-12-08 (docs/strategies/hour-reversal.md): the traded rule (limit at the ask 5 s after the open).
+# No real orders. Order latency 225 ms (an Amsterdam trader against a recorder there). Not run on sealed days.
+# pre-run: scripts/paper/seed_minutes.py
+strategy: hour-reversal
+coins: [btc, eth]
+timeframes: [5m, 15m]
+capital_mode: global
+order_latency_ms: 225

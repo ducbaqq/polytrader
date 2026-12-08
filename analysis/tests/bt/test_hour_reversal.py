@@ -100,3 +100,25 @@ def test_minute_bars_from_binance_ticks():
     assert list(s.mins["eth"]) == [(10, 100.0, 100.0)]
     s.on_binance(c, "SOLUSDT", Bbo(c.now, "SOLUSDT", 1.0, 2.0, 1, 1))
     assert "sol" not in s.cur
+
+
+def test_seed_preloads_minutes():
+    s = get_strategy("hour-reversal")({"seed": {"eth": [[1, 100.0, 99.9], [2, 100.1, None]]}})
+    assert list(s.mins["eth"]) == [(1, 100.0, 99.9), (2, 100.1, None)]
+    c = Ctx(None, 60000 * 2 + 5)
+    s.on_binance(c, "ETHUSDT", Bbo(c.now, "ETHUSDT", 99.0, 101.0, 1, 1))
+    c.now = 60000 * 3 + 1
+    s.on_binance(c, "ETHUSDT", Bbo(c.now, "ETHUSDT", 99.0, 101.0, 1, 1))
+    assert len(s.mins["eth"]) == 2  # minute 2 is already there: not added twice
+
+
+def test_maker_arm_bids_one_tick_under_the_ask():
+    ws = (T0 // 60000) * 60000
+    m = minfo(ws, "15m", coin="eth")
+    s = get_strategy("hour-reversal")({"prem_min_periods": 100, "cuts": {"eth": {"15m": [-0.05, 0.05]}}, "weights": {"eth": W}, "maker": True})
+    s.mins["eth"] = deque((ws // 60000 - 300 + i, f, sp) for i, f, sp in minutes(300, last_hour=-0.0003))
+    c = Ctx(m, ws - 1000)
+    s.on_market_open(c, m)
+    c.now = ws + 5000
+    s.on_timer(c, f"go:{m.slug}")
+    assert c.placed == [("Up", "BUY", 0.49, 30, True)] and c.timers["ttl:1"] == c.now + 25000

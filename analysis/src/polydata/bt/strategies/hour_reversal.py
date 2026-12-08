@@ -15,6 +15,10 @@ close). A market in `cuts` (coin -> timeframe -> [low, high]) gets one decision 
 start: score < low buys Down, score >= high buys Up. The order is a limit at the token's best ask (not
 post-only), size min(`size`, shares shown at that ask), only when the token's spread is <= `max_spread`; what is
 left is cancelled after `ttl_ms`. Held to settlement, one order per market.
+
+`maker: true` is the shadow arm: a post-only bid one tick under that ask instead, cancelled after `maker_ttl_ms`.
+`seed` (coin -> [[minute, futures close, spot close], ...]) preloads the minute history, so a run that starts at
+midnight has its 24 hours (the daily paper script fills it, see scripts/paper/seed_minutes.py).
 """
 
 from __future__ import annotations
@@ -66,6 +70,9 @@ class HourReversal(Strategy):
         "ttl_ms": 3000,
         "prem_window_min": 1440,
         "prem_min_periods": 700,
+        "maker": False,
+        "maker_ttl_ms": 25000,
+        "seed": {},
     }
 
     def __init__(self, params: dict | None = None):
@@ -74,6 +81,9 @@ class HourReversal(Strategy):
         self.cur: dict[str, tuple[int, float]] = {}  # coin -> (minute, last futures mid)
         self.mkts: dict[str, MarketInfo] = {}
         self.sent: dict[int, str] = {}  # order id -> slug
+        for coin, rows in (self.params["seed"] or {}).items():
+            q = self.mins.setdefault(coin, deque(maxlen=max(61, self.params["prem_window_min"])))
+            q.extend((int(m), float(f), float(sp) if sp else None) for m, f, sp in rows)
 
     def on_binance(self, ctx: Ctx, sym: str, bbo) -> None:
         if not (bbo.bid > 0 and bbo.ask > 0):
@@ -86,7 +96,8 @@ class HourReversal(Strategy):
         if cur is not None and minute != cur[0]:
             cl = ctx.chainlink(coin)
             q = self.mins.setdefault(coin, deque(maxlen=max(61, self.params["prem_window_min"])))
-            q.append((cur[0], cur[1], cl.price if cl is not None else None))
+            if not q or cur[0] > q[-1][0]:
+                q.append((cur[0], cur[1], cl.price if cl is not None else None))
         self.cur[coin] = (minute, mid)
 
     def on_market_open(self, ctx: Ctx, market: MarketInfo) -> None:
@@ -128,10 +139,13 @@ class HourReversal(Strategy):
         if n < m.min_order_size:
             ctx.log("signal-skip", m.slug, token, round(s, 4))
             return
-        oid = ctx.place(m.slug, token, "BUY", ask, n, post_only=False)
+        if p["maker"]:
+            oid = ctx.place(m.slug, token, "BUY", round(ask - m.tick_px / 1000.0, 6), n, post_only=True)
+        else:
+            oid = ctx.place(m.slug, token, "BUY", ask, n, post_only=False)
         self.sent[oid] = m.slug
         ctx.log("signal", m.slug, token, round(s, 4), ask, shown, v.bids[0][0])
-        ctx.set_timer(f"ttl:{oid}", p["ttl_ms"])
+        ctx.set_timer(f"ttl:{oid}", p["maker_ttl_ms"] if p["maker"] else p["ttl_ms"])
 
     def on_order(self, ctx: Ctx, order: OrderView) -> None:
         if order.id in self.sent and not order.is_open:
