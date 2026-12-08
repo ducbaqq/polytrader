@@ -1,5 +1,5 @@
 [Unit]
-Description=Polytrader Kalshi streaming capture (15-minute markets: book changes and trades; subscribes only, no orders)
+Description=Polytrader Kalshi streaming capture (15-minute markets: trades and best bid/ask; subscribes only, no orders)
 After=network-online.target
 Wants=network-online.target
 
