@@ -9,3 +9,19 @@ cp scripts/capture/systemd/polytrader-venues.service /etc/systemd/system/ && sys
 systemctl enable --now polytrader-venues
 journalctl -u polytrader-venues -n 5      # rows per 5 minutes per stream
 ```
+
+## Kalshi streaming feed (`kalshi_ws.py`)
+
+Kalshi's websocket needs an API key even for public data. `kalshi_ws.py` subscribes to `trade` and `ticker` (best bid/ask
+about once a second) for the open BTC and ETH 15-minute markets and writes stream `kalshi_ws` in the same layout, about
+0.15 GB a day. It only subscribes: no order endpoints. `--channels trade,ticker,orderbook_delta` adds every book change
+(about 3 GB a day). It stops writing when the disk has less than 20 GB free.
+
+The key lives only on the droplet: `/opt/polytrader/kalshi/env` (`KALSHI_KEY_ID=...`, `KALSHI_PRIVATE_KEY_PATH=...`) and
+the private key file, both mode 600 and owned by `polytrader`. Own Python environment (`websockets`, `cryptography`):
+
+```
+python3 -m venv /opt/polytrader/kalshi/.venv && /opt/polytrader/kalshi/.venv/bin/pip install websockets cryptography
+cp scripts/capture/systemd/polytrader-kalshi-ws.service /etc/systemd/system/ && systemctl daemon-reload
+systemctl enable --now polytrader-kalshi-ws
+```
