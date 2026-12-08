@@ -6,7 +6,7 @@ bid/ask about once a second per market (`ticker`), which the comparison of Kalsh
 public data: KALSHI_KEY_ID and KALSHI_PRIVATE_KEY_PATH (RSA) from the environment, never from the repo.
 
 Output: stream `kalshi_ws` under --out, same file layout as venues.py (`recv_ms<TAB>raw message`). Every minute it
-lists the open markets of each series (public REST), subscribes to new ones and unsubscribes closed ones.
+lists the open and about-to-open markets of each series (public REST), subscribes to new ones and unsubscribes closed ones.
 """
 from __future__ import annotations
 
@@ -67,11 +67,17 @@ class Subs:
         return cmds
 
 
-async def open_tickers(series: list[str]) -> list[str]:
+async def open_tickers(series: list[str], ahead_s: float = 300) -> list[str]:
+    """Open markets plus those opening within `ahead_s`: subscribing only after a market shows as open misses its first minute."""
+    from datetime import datetime, timedelta, timezone
+
+    soon = (datetime.now(timezone.utc) + timedelta(seconds=ahead_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = []
     for s in series:
         d = await aget(f"{KALSHI}/markets?series_ticker={s}&status=open&limit=20")
         out += [m["ticker"] for m in d.get("markets", [])]
+        d = await aget(f"{KALSHI}/markets?series_ticker={s}&status=unopened&limit=200")
+        out += [m["ticker"] for m in d.get("markets", []) if (m.get("open_time") or "9") <= soon]
     return out
 
 
