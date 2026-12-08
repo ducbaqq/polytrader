@@ -83,3 +83,8 @@ drift; with Binance held fixed about 1c is left (se 0.7 per market). Honest size
 24 h of minute closes, Binance futures klines plus the local Chainlink capture, so the 24 h premium window is full at 00:30 UTC) and `maker`. The strategy
 version therefore differs from the mechanics run's 4a0d68e49d65, and changes daily with the seed. Sealed days are skipped. FOMC 2026-12-09 19:00 UTC: no
 exclusion, those windows are read separately.
+
+**Tripwire for the first full paper day (registered 2026-12-08, before any paper result was read).** The live premium is the Binance futures mid minus a
+Chainlink tick; the fit used Binance futures close minus Binance spot close. The z-score removes the level of that basis but not its minute-to-minute noise,
+which can push more windows past the cut-offs. Check: the share of Down and Up signal windows per market against 10%. If either is outside 7-13% on ETH, the
+live score is not the fitted score: switch the input to Binance spot (a definition fix, not tuning), note it here and restart the day count.
