@@ -1,0 +1,11 @@
+# Paper run of hour-reversal as frozen on 2026-12-08 (docs/strategies/hour-reversal.md): the maker shadow arm (post-only bid one tick
+# under the ask, cancelled at 30 s). A shadow can nominate, never pass.
+# No real orders. Order latency 225 ms (an Amsterdam trader against a recorder there). Not run on sealed days.
+# pre-run: scripts/paper/seed_minutes.py
+strategy: hour-reversal
+params:
+  maker: true
+coins: [btc, eth]
+timeframes: [5m, 15m]
+capital_mode: global
+order_latency_ms: 225

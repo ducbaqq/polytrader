@@ -77,3 +77,9 @@ BTC 15m −4.3 / +4.3, ETH 5m −2.8 / +3.5 (from −5.2 / +5.3 at the start); s
 ETH 15m +2.5 / +2.3, BTC 15m +1.1 / +2.0, ETH 5m +0.5 / +0.3. So a later entry is not better, and ETH 5m is about zero once the hold's selection (about 1c a
 filled share) is counted. On the four train days Binance continued against the reversal in the first 25 s (−1.5 to −4.6 bp), which explains most of the 30 s
 drift; with Binance held fixed about 1c is left (se 0.7 per market). Honest size if it holds: ETH 15m, about 19 bets a day at 40-50 shares and 1-2c, $5-15 a day.
+
+**Paper run (from 2026-12-08, Amsterdam droplet, no real orders).** Configs `analysis/configs/paper/hour-reversal.yaml` (the traded rule) and
+`hour-reversal-maker.yaml` (the maker shadow). The strategy file gained two things for this, neither changes the traded rule: `seed` (the daily script preloads
+24 h of minute closes, Binance futures klines plus the local Chainlink capture, so the 24 h premium window is full at 00:30 UTC) and `maker`. The strategy
+version therefore differs from the mechanics run's 4a0d68e49d65, and changes daily with the seed. Sealed days are skipped. FOMC 2026-12-09 19:00 UTC: no
+exclusion, those windows are read separately.
