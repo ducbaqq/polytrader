@@ -51,7 +51,16 @@ costs the daily Sharpe is near 0.2, so about 75 days of outcomes are needed for 
 have a daily sd of roughly $250 and a worst day near −$500 against an expected $40-60; a first real test would be 5-10 shares.
 
 ## Variants tried
-Count: **1** (the frozen rule). Upstream selection: 5 coins x 3 timeframes screened for the net gap, 3 kept.
+Count: **1** traded (the frozen rule) plus **2 shadows** registered on 2026-12-08 after the mechanics run, before any paper day:
+- later entry: the same net gap at the mids of 30 s and 60 s for all signal windows, no orders (60 s uses the z60 table; 30 s borrows the 60 s tilt, approximate);
+- one maker arm: post-only bid one tick under the ask seen at 5 s, cancelled at 30 s, same size, pessimistic fill (only when the market trades through the price).
+
+**A shadow can nominate, never pass.** If a shadow looks best after the 12 days, it becomes a new frozen rule and starts its own test period on days none of
+this touched. Nobody promotes the best of three on the same data.
+
+**Primary statistic, exact form:** fair at the fill time (base for z at the fill, spot = Chainlink moved by the Binance change since its last tick, plus the decile
+tilt) minus fill price minus fee, averaged over all orders with unfilled orders as zero; also per fill. Fill rule: 70% or more per market at the decision, or that
+market is out whatever its gap. Upstream selection: 5 coins x 3 timeframes screened for the net gap, 3 kept.
 
 ## Results
 | Date | Run | Days | Result |
@@ -62,3 +71,9 @@ Count: **1** (the frozen rule). Upstream selection: 5 coins x 3 timeframes scree
 at 5.5 s, −1.22c at 10 s, −2.94c at 30 s; orders that did not fill +1.34c at 5.5 s, +2.28c at 7 s. Over all 306 signal windows the token is 0.83c cheaper at 15 s
 (se 0.42) and 1.71c cheaper at 30 s: the book at 5 s may not be where it settles (four mostly falling days, so this can also be those days' trend). The frozen
 rule is unchanged; the paper test's first statistic (net gap at the price obtained) measures exactly this.
+
+**Is the effect spent after a minute? (2026-12-08, history and train days).** No. Residual tilt on the state at 60 s, confirm period: ETH 15m −4.9 / +4.5,
+BTC 15m −4.3 / +4.3, ETH 5m −2.8 / +3.5 (from −5.2 / +5.3 at the start); same sign every year. The book at 60 s still prices about 40% of it: net gap at 60 s
+ETH 15m +2.5 / +2.3, BTC 15m +1.1 / +2.0, ETH 5m +0.5 / +0.3. So a later entry is not better, and ETH 5m is about zero once the hold's selection (about 1c a
+filled share) is counted. On the four train days Binance continued against the reversal in the first 25 s (−1.5 to −4.6 bp), which explains most of the 30 s
+drift; with Binance held fixed about 1c is left (se 0.7 per market). Honest size if it holds: ETH 15m, about 19 bets a day at 40-50 shares and 1-2c, $5-15 a day.
