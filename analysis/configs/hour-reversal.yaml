@@ -1,0 +1,13 @@
+# hour-reversal (docs/strategies/hour-reversal.md). Mechanics run on train days:
+#   cd analysis && uv run polydata bt run configs/hour-reversal.yaml
+# A backtest replays single days, so the premium z-score here starts after 4 h (240 min) instead of the frozen
+# rule's 700 minutes of a 24 h window. The paper config uses the frozen values.
+strategy: hour-reversal
+params:
+  prem_min_periods: 240
+coins: [btc, eth]
+timeframes: [5m, 15m]
+day_kinds: [train]
+days: [2026-11-24, 2026-11-27, 2026-11-30, 2026-12-03]
+capital_mode: global
+order_latency_ms: 225
