@@ -88,3 +88,25 @@ exclusion, those windows are read separately.
 Chainlink tick; the fit used Binance futures close minus Binance spot close. The z-score removes the level of that basis but not its minute-to-minute noise,
 which can push more windows past the cut-offs. Check: the share of Down and Up signal windows per market against 10%. If either is outside 7-13% on ETH, the
 live score is not the fitted score: switch the input to Binance spot (a definition fix, not tuning), note it here and restart the day count.
+
+### Paper days so far (written 2026-12-10)
+
+| Run | Hours | Signals | Orders | Fills | P&L | Note |
+| - | - | - | - | - | - | - |
+| taker 12-08 | 11.4 | 42 | 42 | 39 | +$79.5 | started 12:34 UTC |
+| maker 12-08 | 11.4 | 42 | 42 | 42 | +$46.5 | started 12:34 UTC |
+| taker 12-09 | 0 | - | - | - | - | **no run**: the 00:30 start was ignored because the 12-08 run was still writing results (ended 00:33) |
+| maker 12-09 | 6.7 + 17.2 | 17 + 69 | 17 + 69 | 14 + 25 | -$4.0 + $9.1 | split at 06:48 UTC: an unattended upgrade restarted the service |
+
+Fixes (PR #100): the timer also fires at 01:00 UTC; `needrestart` no longer restarts `polytrader-*` services. 12-10 is
+sealed (no run), so the first clean full day is 12-11 and the day count for the taker arm starts there.
+
+Signal shares (tripwire), over about 30 h with signals (each start has 1 to 2 h without any: r60 needs live minutes):
+ETH 5m Down 14.2% / Up 8.5%, ETH 15m Down 13.1% / Up 7.4%, BTC 15m Down 13.1% / Up 6.6%. Total 21 to 23% against 20%
+expected; the Down side is just above the 13% line, the Up side inside it. Read: not a definition error (that would
+move the total, not skew one side; the skew fits two rising days) but not a pass either: no full day exists yet.
+Re-check on 12-11, the rule unchanged.
+
+40 to 48% of markets were voided, all for a Binance feed gap just over 1 s somewhere in the window (mostly 13-23 UTC).
+The primary statistic uses orders and fair value at fill time and does not need the market's settlement, so voids do
+not shrink its sample; the P&L column above excludes voided markets and is sanity only.
