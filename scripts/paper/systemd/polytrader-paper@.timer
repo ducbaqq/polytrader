@@ -2,7 +2,11 @@
 Description=Start the polytrader paper run %i every UTC day
 
 [Timer]
+# two starts: the previous day's run ends at 00:00 but its results and parity replay can take past 00:30, and a start
+# while the service is still active does nothing (2026-12-09: the taker arm lost the whole day this way). The 01:00
+# start is a no-op when the 00:30 one worked.
 OnCalendar=*-*-* 00:30:00 UTC
+OnCalendar=*-*-* 01:00:00 UTC
 Persistent=true
 AccuracySec=1s
 

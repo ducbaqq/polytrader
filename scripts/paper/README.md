@@ -64,3 +64,10 @@ sudo -u polytrader python3 /opt/polytrader/app/scripts/paper/paper-watchdog.py -
 
 A stop mid-day gives a run with `clean_stop` true; the timer starts a new run the next UTC day (or start one by hand
 with `systemctl start`, which runs until 23:59:30). Never run on a sealed day: the script skips it.
+
+## Keep automatic upgrades from restarting runs
+
+`cp scripts/paper/needrestart/polytrader.conf /etc/needrestart/conf.d/` on every droplet: without it, `needrestart`
+restarts all `polytrader-*` services after an unattended library upgrade (2026-12-09: a paper day split into pieces).
+The daily timer fires at 00:30 and again at 01:00 UTC, because a start is ignored while the previous day's run is
+still writing results.
