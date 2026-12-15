@@ -422,4 +422,7 @@ flatters it (shock-maker: +$55 at 55 ms, about zero or negative at the real dela
   the model is still slightly kind. Check against the real test: of the 8 orders the 55 ms run filled, 1 really did.
 - The values belong to one engine regime (the CLOB before NEX). Refit from new real orders after an engine change;
   never mix regimes. The taker hold is separate: `taker_delay_ms` (use the shock-time hold, 1000 to 2300).
+  **NEX (from 2026-12-14 08:00 UTC):** the hold is a flat 183 ms on BTC/ETH 5m and 15m, also after shocks (1,060 real
+  probes, 2026-12-15): use `taker_delay_ms` 185 there. Post-only delays on NEX are not measured yet, so the draws
+  above do not apply to those days (docs/research/nex-first-day.md).
 - 41 orders is a small sample from one day, BTC 5m/15m only.
