@@ -39,6 +39,16 @@ On NEX (2026-12-15, 2 h, `--every 5` on BTC/ETH 5m and 15m, 1,060 probes): 183 m
 max 338, the same within 3 s of a BTC shock (docs/research/nex-first-day.md). The old-engine probes are kept as
 `probes.pre-nex.jsonl`.
 
+### Resting orders (`post_probe.py`)
+
+The same for a post-only order: every 5 s a post-only BUY of 5 shares at 0.01 on the Up token (only when the best
+bid is 0.10 or more, so it rests far below the market; worst case $0.05), cancelled as soon as the answer is back.
+Logs signing, place and cancel times apart in `/opt/polytrader/live/hold-probe/post_probes.jsonl`. Stops on any
+fill or on an order it cannot cancel (Telegram). Needs the user's OK per run, like every real order.
+
+    systemd-run --unit=polytrader-post-probe --uid=polytrader --gid=polytrader \
+      /opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/post_probe.py --hours 2
+
 ## Stops
 
 | Stop | Default | What happens |
