@@ -126,3 +126,15 @@ Polymarket switched to its new engine (NEX) on 12-14, trading paused 06:03 to 07
 The rule and the tables stay frozen. The days before and after 12-14 08:00 UTC are read separately in the
 re-measure; the decision rule applies to the NEX days on their own once there are 12 of them, and the earlier days
 are reported beside them.
+
+### Paper droplet out of memory (found 2026-12-15)
+
+The two paper runs hold 1.3 GB each on the 4 GB droplet and swap heavily; the runner stalls for minutes
+(docs/research/nex-first-day.md, "Second day": 52 min on 12-11, 2.7 h on 12-14, over 2 h on 12-15 by 15:16 UTC,
+starting earlier each day). 12-11 voided 467 of 748 markets, 12-12 195 of 736, and the 12-14 run ended without a
+results file. The void reason reads "bn gap", which the note of 12-10 took for Binance feed gaps; the stalls are
+the likelier cause. Until this is fixed the test loses most of the busy hours (13-23 UTC), so the day count does
+not advance on days with long stalls: count a day only if its stalls over 10 s total under 5 minutes.
+
+Trade rows on NEX: `ts_ms` is exact engine time and sweeps print one row per fill; both make the maker arm's
+simulated fills too few, not too many. Late rows void 11% of BTC 15m markets and under 1% on ETH.
