@@ -92,9 +92,52 @@ UTC), no shock above 18 bp, no post-only order timed yet.
 - **Simulator:** for days from 12-14 08:00 UTC use `taker_delay_ms` 185 on every 5m/15m market; the latency draws
   fitted on the old engine do not apply (docs/BACKTESTER.md). Never mix the two regimes in one run.
 
+## Second day (2026-12-15, written the same day)
+
+**Trade rows and the fill model.** On 12-14, BTC 15m and ETH 5m/15m:
+
+- A trade's `ts_ms` now equals the `ts_ms` of the `pm_price_change` at its price, to the millisecond, in all 26,461
+  trades of 13-17 UTC (old engine, 02-06 UTC: the trade trailed by a median 20 ms, p90 30, p99 155). So `ts_ms` is
+  engine time on NEX, and the feed lag above is publishing delay. The exchange model's 150 ms trade echo is now
+  stricter than needed (it skips real fills in an order's first 150 ms): pessimistic, not kind.
+- 22-26% of taker orders print as several rows with one `ts_ms` (0.1-0.2% before), 3-5% at more than one price.
+  The trade-through rule subtracts the volume taken at better levels from each row's size; a row now holds only
+  its own level's volume, so sweeps under-fill our resting orders in the simulator. Again pessimistic.
+- The paper runner voids a market that receives a row later than its 10 s hold-back. Markets with a book or trade
+  row more than 11 s late, 08-23 UTC: BTC 5m 50% (1% on 12-11 and 12-12), BTC 15m 11% (0%), ETH 5m 1%, ETH 15m 0%.
+
+**The paper droplet runs out of memory** (found while checking the above; not caused by NEX, made worse by it).
+Each paper run holds 1.3 GB resident on the 4 GB droplet with 9.5 GB of swap in use, and the runner's event loop
+stalls: 12-11 3,131 s in 169 stalls (39 over 10 s, from 20:08 UTC, longest 214 s), 12-12 20 s, 12-14 9,768 s (43
+over 10 s, from 16:56, longest 470 s), 12-15 7,472 s by 15:16 UTC (from 10:08). hour-reversal on 12-11 voided 467 of
+748 markets (110 with a gap over 10 s), on 12-12 195 of 736; the 12-14 run ended about 22:48 UTC without a results
+file. The "Binance gap just over 1 s" voids in the hour-reversal journal are probably these stalls (not proven).
+
+**Probes in US hours.** `hold_probe.py` (15:12 UTC) and the new `post_probe.py` (15:15 UTC; a 5-share post-only bid
+at 0.01, cancelled at once), both every 5 s, user OK the same day. Up to 15:22:17 UTC:
+
+| | n | p10 / p50 / p90 / max, ms |
+|---|---|---|
+| Taker hold (round trip minus ping) | 76 | 173 / 183 / 202 / 268 |
+| Post-only: place round trip | 82 | 45 / 52 / 67 / 91 |
+| Post-only: cancel round trip | 82 | 44 / 54 / 67 / 106 |
+| Plain authenticated read (ping) | 82 | 32 / 37 / 49 / 147 |
+
+So a resting order costs about 15 ms over the network round trip (old engine after shocks: 66 ms to 5.2 s). Ten
+minutes only, not matched against shocks, on a swapping machine.
+
+**"trading is disabled".** From 15:22:22 UTC every order of both probes was rejected with
+`RequestRejectedError: trading is disabled` (the post probe stopped itself after 5; the hold probe sent 274
+rejected orders until it was stopped at 15:48). Nothing filled, no order left resting, cash unchanged,
+`get_closed_only_mode` false, the markets still accepting orders. Polymarket's geoblock endpoint answers
+`blocked: true` for the droplet (NL); what it answered before is not recorded. Cause unknown: either the location
+block now applies to API orders, or the account was limited for the pattern (two probes, one order per 2.5 s, none
+tradable). **Do not run two probes at once again, and send no order from this account until the user has looked.**
+
 ## Open
 
-- Post-only place and cancel times on NEX after a shock (needs real orders and the user's OK).
-- A second probe run in US hours (13-20 UTC) for bigger shocks.
+- Whether orders from the Amsterdam droplet are accepted again, and why they were refused (user's call).
+- The paper droplet's memory: stop one arm, a bigger droplet, or the runner's memory growth.
+- Post-only timing right after a shock: the ten minutes above are too few.
 - Whether the feed backlog persists after launch week.
-- The paper runner and the fill model on the new `pm_trade` rows.
+- The simulator's trade echo and trade-through rules on NEX rows (both pessimistic now).

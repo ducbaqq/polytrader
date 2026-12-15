@@ -46,6 +46,9 @@ bid is 0.10 or more, so it rests far below the market; worst case $0.05), cancel
 Logs signing, place and cancel times apart in `/opt/polytrader/live/hold-probe/post_probes.jsonl`. Stops on any
 fill or on an order it cannot cancel (Telegram). Needs the user's OK per run, like every real order.
 
+**Run one probe at a time.** On 2026-12-15 this probe and `hold_probe.py` ran together (one order per 2.5 s) and after
+7 minutes every order of the account was refused with "trading is disabled" (docs/research/nex-first-day.md).
+
     systemd-run --unit=polytrader-post-probe --uid=polytrader --gid=polytrader \
       /opt/polytrader/ordertest/.venv/bin/python -u /opt/polytrader/app/scripts/live/post_probe.py --hours 2
 
