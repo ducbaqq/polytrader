@@ -110,3 +110,19 @@ Re-check on 12-11, the rule unchanged.
 40 to 48% of markets were voided, all for a Binance feed gap just over 1 s somewhere in the window (mostly 13-23 UTC).
 The primary statistic uses orders and fair value at fill time and does not need the market's settlement, so voids do
 not shrink its sample; the P&L column above excludes voided markets and is sanity only.
+
+### Engine change on 2026-12-14 (written 2026-12-15)
+
+Polymarket switched to its new engine (NEX) on 12-14, trading paused 06:03 to 07:55 UTC
+(docs/research/nex-first-day.md). For this test:
+
+- The taker hold is now a flat 183 ms (real probes), against 0.5 to 2 s before. The hold's selection cost (about 1c
+  per filled share in the mechanics run) should fall and the fill rate rise; neither is measured yet.
+- The public book feed is slower (p90 1.0 s behind its own timestamp, 0.3 s before), so the ask the rule reads at
+  5 s is staler than it was.
+- Trade prints arrive seconds late and one row per fill. The maker arm's simulated fills use them: treat its
+  results from 12-14 08:00 UTC as suspect until the runner is checked on the new rows.
+
+The rule and the tables stay frozen. The days before and after 12-14 08:00 UTC are read separately in the
+re-measure; the decision rule applies to the NEX days on their own once there are 12 of them, and the earlier days
+are reported beside them.

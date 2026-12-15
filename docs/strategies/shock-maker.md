@@ -269,3 +269,10 @@ corresponds to `order_latency_ms` of about 225, not 55. BTC, train 11-24/11-27/1
 1665 orders, 68 fills, **+$2.62** over 3 days (55 ms: +$55; 140 ms: +$21.2; 300 ms: -$19.7). Break-even: the 55 and
 140 ms results were not reachable from Amsterdam on any engine. NEX alone does not bring this strategy back; it
 would need a location nearer both feeds or a trigger that does not depend on being first after a Binance move.
+
+**NEX is live (measured 2026-12-15, docs/research/nex-first-day.md)**: since 2026-12-14 08:00 UTC the book no longer
+stalls after a shock. In Polymarket's own timestamps the BTC 5m mid is half-way through its move a median 57 ms after
+the Binance tick reaches Singapore (1.0-1.4 s on the old engine; BTC 15m 96 ms against 0.5 s), and Amsterdam sees
+that tick 86 ms later. Nothing is left for an order sent from Amsterdam after the move, resting or taking (the taker
+hold is now a flat 183 ms). No simulator run: the fitted delays belong to the old engine. Status: **abandoned**; the
+re-test on NEX is answered by the book's speed.

@@ -35,6 +35,10 @@ real orders were answered after 0.2-1.3 s in a calm market and 0.7-2.9 s right a
 trip is the hold. `systemctl start polytrader-hold-probe` runs it for 24 h; results in
 `/opt/polytrader/live/hold-probe/probes.jsonl`.
 
+On NEX (2026-12-15, 2 h, `--every 5` on BTC/ETH 5m and 15m, 1,060 probes): 183 ms median on all four, p99 217-231,
+max 338, the same within 3 s of a BTC shock (docs/research/nex-first-day.md). The old-engine probes are kept as
+`probes.pre-nex.jsonl`.
+
 ## Stops
 
 | Stop | Default | What happens |
