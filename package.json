@@ -6,7 +6,10 @@
   "scripts": {
     "build": "tsc",
     "recorder": "node dist/recorder/index.js",
-    "recorder:dev": "ts-node src/recorder/index.ts"
+    "recorder:dev": "ts-node src/recorder/index.ts",
+    "shock": "node dist/shock/index.js",
+    "shock:dev": "ts-node src/shock/index.ts",
+    "test:shock": "ts-node src/shock/shockDetector.test.ts && ts-node src/shock/filters.test.ts && ts-node src/shock/fees.test.ts"
   },
   "keywords": [
     "polymarket",
